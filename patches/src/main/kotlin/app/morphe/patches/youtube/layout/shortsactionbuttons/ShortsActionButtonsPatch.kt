@@ -14,6 +14,8 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.returnEarly
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
+import app.morphe.patches.shared.misc.textcomponent.hookLithoSpannableString
+import app.morphe.patches.shared.misc.textcomponent.textComponentPatch
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.misc.settings.PreferenceScreen
 import app.morphe.patches.youtube.misc.settings.settingsPatch
@@ -31,12 +33,13 @@ private const val EXTENSION_CLASS = "Lapp/morphe/extension/youtube/patches/Short
 val shortsActionButtonsPatch = patch(
     name = "Shorts action buttons",
     description = "Adds options to show the clear screen of the Shorts player menu and a download button " +
-        "above the action buttons of the Shorts player.",
+        "with the action buttons of the Shorts player, and to hide the labels of the action buttons.",
 ) {
     dependsOn(
         sharedExtensionPatch,
         settingsPatch,
         videoInformationPatch,
+        textComponentPatch,
     )
 
     compatibleWith(COMPATIBILITY_YOUTUBE)
@@ -45,7 +48,11 @@ val shortsActionButtonsPatch = patch(
         PreferenceScreen.SHORTS.addPreferences(
             SwitchPreference("morphe_shorts_clear_screen_button", summary = true),
             SwitchPreference("morphe_shorts_download_action_button", summary = true),
+            SwitchPreference("morphe_shorts_hide_action_button_labels"),
         )
+
+        // Hides the labels of the action buttons.
+        hookLithoSpannableString(EXTENSION_CLASS)
 
         // The buttons are placed over the overlays of the Shorts in the view of the Shorts fragment.
         ShortsFragmentViewCreatedFingerprint.method.addInstruction(

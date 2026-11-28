@@ -34,15 +34,18 @@ import java.util.WeakHashMap;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.patches.components.ContextInterface;
 import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.videoplayer.ShortsDownloadButton;
 
 /**
- * Adds buttons above the action buttons on the right side of the Shorts player:
+ * Adds buttons to the action buttons on the right side of the Shorts player:
  * the clear screen of the Shorts player menu, and a download button.
  * <p>
  * The action buttons are Litho components, so the buttons are views on top of the overlay of the Short,
- * placed above the topmost action button.
+ * placed above the sound button at the bottom, and the other action buttons are moved up to make room.
+ * <p>
+ * Also hides the labels of the action buttons, other than the like and comment counts.
  */
 @SuppressWarnings("unused")
 public final class ShortsActionButtonsPatch {
@@ -53,7 +56,6 @@ public final class ShortsActionButtonsPatch {
     private static final int MIN_CELL_WIDTH_DP = 48;
     private static final int CELL_PADDING_DP = 6;
     private static final int LABEL_TEXT_SIZE_SP = 12;
-    private static final int GAP_DP = 4;
 
     /** An action button ends this close to the right side of the overlay. */
     private static final int ACTION_BUTTON_END_DP = 48;
@@ -78,6 +80,11 @@ public final class ShortsActionButtonsPatch {
 
     private static int overlayContainerId;
 
+    private static final boolean HIDE_LABELS = Settings.SHORTS_HIDE_ACTION_BUTTON_LABELS.get();
+
+    /** Labels that were hidden, to log each label once. */
+    private static final Map<String, Boolean> hiddenLabels = Utils.createSizeRestrictedMap(20, true);
+
     private ShortsActionButtonsPatch() {
     }
 
@@ -92,6 +99,37 @@ public final class ShortsActionButtonsPatch {
     @SuppressWarnings("unused")
     private static void enterClearScreen(Object fragment) {
         // Modified during patching.
+    }
+
+    /**
+     * Injection point.
+     * <p>
+     * Called when a Litho text is created. Hides the labels of the Shorts action buttons.
+     * The like and comment counts are kept.
+     */
+    public static CharSequence onLithoTextLoaded(ContextInterface contextInterface, CharSequence text) {
+        try {
+            if (!HIDE_LABELS || text == null || text.length() == 0) {
+                return text;
+            }
+            StringBuilder path = contextInterface.patch_getPathBuilder();
+            if (!Utils.contains(path, "shorts_action_bar.e") && !Utils.contains(path, "reel_action_bar.e")) {
+                return text;
+            }
+            for (int i = 0, length = text.length(); i < length; i++) {
+                if (Character.isDigit(text.charAt(i))) {
+                    return text;
+                }
+            }
+            String label = text.toString();
+            if (hiddenLabels.put(label, Boolean.TRUE) == null) {
+                Logger.printDebug(() -> "Hiding Shorts action button label: " + label + " path: " + path);
+            }
+            return "";
+        } catch (Exception ex) {
+            Logger.printException(() -> "onLithoTextLoaded failure", ex);
+        }
+        return text;
     }
 
     private static boolean showClearScreenButton() {
@@ -209,12 +247,19 @@ public final class ShortsActionButtonsPatch {
         private final int maxActionButtonWidth;
         private final int minActionButtonHeight;
         private final int maxActionButtonHeight;
-        private final int gap;
         private final int minCellWidth;
 
-        /** Topmost action button, found by the last scan. */
-        private WeakReference<View> anchorRef = new WeakReference<>(null);
-        private boolean anchorLogged;
+        /** Action buttons from top to bottom, found by the last scan. The last one is the sound button. */
+        private List<WeakReference<View>> buttonRefs = new ArrayList<>();
+        /** Action buttons moved up to make room for the column, with their own translation. */
+        private final Map<View, Shift> shifts = new WeakHashMap<>();
+        private int loggedButtonCount = -1;
+
+        /** Translation of an action button before it was moved up, and the translation it was given. */
+        private static final class Shift {
+            float base;
+            float set;
+        }
 
         Column(ViewGroup overlay) {
             Context context = overlay.getContext();
@@ -223,7 +268,6 @@ public final class ShortsActionButtonsPatch {
             maxActionButtonWidth = dp(context, MAX_ACTION_BUTTON_WIDTH_DP);
             minActionButtonHeight = dp(context, MIN_ACTION_BUTTON_HEIGHT_DP);
             maxActionButtonHeight = dp(context, MAX_ACTION_BUTTON_HEIGHT_DP);
-            gap = dp(context, GAP_DP);
             minCellWidth = dp(context, MIN_CELL_WIDTH_DP);
 
             layout = new LinearLayout(context);
@@ -277,6 +321,10 @@ public final class ShortsActionButtonsPatch {
             final int iconSize = dp(context, ICON_SIZE_DP);
             cell.addView(icon, new LinearLayout.LayoutParams(iconSize, iconSize));
 
+            if (HIDE_LABELS) {
+                return cell;
+            }
+
             TextView text = new TextView(context);
             text.setText(label);
             text.setTextColor(Color.WHITE);
@@ -299,18 +347,24 @@ public final class ShortsActionButtonsPatch {
                 return;
             }
 
-            View anchor = anchorRef.get();
-            if (scan || anchor == null || !isDescendant(overlay, anchor)) {
-                anchor = findTopActionButton(overlay);
-                anchorRef = new WeakReference<>(anchor);
-                logAnchor(overlay, anchor);
+            List<View> buttons = getButtons(overlay);
+            if (scan || buttons.size() < MIN_ACTION_BUTTONS) {
+                buttons = findActionButtons(overlay);
+                List<WeakReference<View>> refs = new ArrayList<>(buttons.size());
+                for (View button : buttons) {
+                    refs.add(new WeakReference<>(button));
+                }
+                buttonRefs = refs;
+                logButtons(overlay, buttons);
             }
 
-            final float alpha = anchor == null ? 0 : getVisibleAlpha(overlay, anchor);
+            final int count = buttons.size();
+            final float alpha = count < MIN_ACTION_BUTTONS ? 0 : getVisibleAlpha(overlay, buttons.get(count - 1));
             if (alpha <= 0.01f) {
                 if (layout.getVisibility() != View.GONE) {
                     layout.setVisibility(View.GONE);
                 }
+                restoreShifts(null);
                 return;
             }
 
@@ -321,11 +375,20 @@ public final class ShortsActionButtonsPatch {
                 layout.setAlpha(alpha);
             }
 
-            final int[] position = getPositionInOverlay(overlay, anchor);
-            final int width = layout.getWidth();
+            // The column takes the place between the sound button and the button above it,
+            // and the other buttons move up by its height.
             final int height = layout.getHeight();
-            final float x = position[0] + (anchor.getWidth() - width) / 2f;
-            final float y = position[1] - height - gap;
+            List<View> moved = buttons.subList(0, count - 1);
+            for (View button : moved) {
+                shift(button, height);
+            }
+            restoreShifts(moved);
+
+            View above = buttons.get(count - 2);
+            final int[] position = getPositionInOverlay(overlay, above);
+            final int aboveBottom = position[1] + Math.round(getShift(above)) + above.getHeight();
+            final float x = position[0] + (above.getWidth() - layout.getWidth()) / 2f;
+            final float y = aboveBottom - height;
             if (layout.getX() != x) {
                 layout.setX(x);
             }
@@ -334,51 +397,119 @@ public final class ShortsActionButtonsPatch {
             }
         }
 
-        private void logAnchor(ViewGroup overlay, @Nullable View anchor) {
-            final boolean found = anchor != null;
-            if (found == anchorLogged) {
+        /**
+         * @return The action buttons of the last scan, if they are all still in the overlay.
+         */
+        private List<View> getButtons(ViewGroup overlay) {
+            List<View> buttons = new ArrayList<>(buttonRefs.size());
+            for (WeakReference<View> ref : buttonRefs) {
+                View button = ref.get();
+                if (button == null || !isDescendant(overlay, button)) {
+                    return new ArrayList<>();
+                }
+                buttons.add(button);
+            }
+            return buttons;
+        }
+
+        private void shift(View button, float amount) {
+            final float translation = button.getTranslationY();
+            Shift shift = shifts.get(button);
+            if (shift == null) {
+                shift = new Shift();
+                shift.base = translation;
+                shifts.put(button, shift);
+            } else if (translation != shift.set) {
+                // The app changed the translation.
+                shift.base = translation;
+            }
+            final float target = shift.base - amount;
+            if (translation != target) {
+                button.setTranslationY(target);
+            }
+            shift.set = target;
+        }
+
+        /**
+         * @return How far the column moved the button up.
+         */
+        private float getShift(View button) {
+            Shift shift = shifts.get(button);
+            return shift == null || button.getTranslationY() != shift.set ? 0 : shift.base - shift.set;
+        }
+
+        /**
+         * Moves the buttons back that are not in the list.
+         */
+        private void restoreShifts(@Nullable List<View> keep) {
+            if (shifts.isEmpty()) {
                 return;
             }
-            anchorLogged = found;
-            Logger.printDebug(() -> {
-                if (anchor == null) {
-                    return "Shorts action buttons not found, overlay: "
-                            + overlay.getWidth() + "x" + overlay.getHeight();
+            List<View> restored = new ArrayList<>();
+            for (Map.Entry<View, Shift> entry : shifts.entrySet()) {
+                View button = entry.getKey();
+                if (keep != null && keep.contains(button)) {
+                    continue;
                 }
-                int[] position = getPositionInOverlay(overlay, anchor);
-                return "Shorts top action button: " + anchor.getClass().getName()
-                        + " description: " + anchor.getContentDescription()
-                        + " bounds: " + position[0] + "," + position[1]
-                        + " " + anchor.getWidth() + "x" + anchor.getHeight()
-                        + " overlay: " + overlay.getWidth() + "x" + overlay.getHeight();
+                Shift shift = entry.getValue();
+                if (button.getTranslationY() == shift.set) {
+                    button.setTranslationY(shift.base);
+                }
+                restored.add(button);
+            }
+            for (View button : restored) {
+                shifts.remove(button);
+            }
+        }
+
+        private void logButtons(ViewGroup overlay, List<View> buttons) {
+            final int count = buttons.size();
+            if (count == loggedButtonCount) {
+                return;
+            }
+            loggedButtonCount = count;
+            Logger.printDebug(() -> {
+                StringBuilder builder = new StringBuilder("Shorts action buttons: ").append(count)
+                        .append(" overlay: ").append(overlay.getWidth()).append("x").append(overlay.getHeight());
+                for (View button : buttons) {
+                    int[] position = getPositionInOverlay(overlay, button);
+                    builder.append(" [").append(button.getContentDescription())
+                            .append(" ").append(position[0]).append(",").append(position[1] + Math.round(getShift(button)))
+                            .append(" ").append(button.getWidth()).append("x").append(button.getHeight()).append("]");
+                }
+                return builder.toString();
             });
         }
 
         /**
-         * @return The topmost of the action buttons, or null if they are not found.
+         * @return The action buttons from top to bottom, or an empty list if they are not found.
          */
-        @Nullable
-        private View findTopActionButton(ViewGroup overlay) {
+        private List<View> findActionButtons(ViewGroup overlay) {
+            List<View> buttons = new ArrayList<>();
             final int overlayWidth = overlay.getWidth();
             final int overlayHeight = overlay.getHeight();
             if (overlayWidth <= 0 || overlayHeight <= 0) {
-                return null;
+                return buttons;
             }
-            List<View> buttons = new ArrayList<>();
             collectActionButtons(overlay, 0, 0, overlayWidth, overlayHeight, buttons);
             if (buttons.size() < MIN_ACTION_BUTTONS) {
-                return null;
+                buttons.clear();
+                return buttons;
             }
-            View top = null;
-            int topY = Integer.MAX_VALUE;
+            List<int[]> tops = new ArrayList<>();
             for (View button : buttons) {
-                final int y = getPositionInOverlay(overlay, button)[1];
-                if (y < topY) {
-                    topY = y;
-                    top = button;
-                }
+                tops.add(new int[]{getPositionInOverlay(overlay, button)[1] + Math.round(getShift(button))});
             }
-            return top;
+            List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < buttons.size(); i++) {
+                order.add(i);
+            }
+            order.sort((a, b) -> Integer.compare(tops.get(a)[0], tops.get(b)[0]));
+            List<View> sorted = new ArrayList<>(buttons.size());
+            for (int index : order) {
+                sorted.add(buttons.get(index));
+            }
+            return sorted;
         }
 
         private void collectActionButtons(ViewGroup group, int offsetX, int offsetY,
@@ -389,7 +520,8 @@ public final class ShortsActionButtonsPatch {
                     continue;
                 }
                 final int left = offsetX + child.getLeft() + Math.round(child.getTranslationX());
-                final int top = offsetY + child.getTop() + Math.round(child.getTranslationY());
+                // The position of a button the column moved up is where the app placed it.
+                final int top = offsetY + child.getTop() + Math.round(child.getTranslationY() + getShift(child));
                 final int width = child.getWidth();
                 final int height = child.getHeight();
 
