@@ -118,6 +118,14 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   "Shorts action buttons not found", "Turning on the clear screen".
 - Test APK yt-morphe run 46198619949 (#164, Amoled, `morphe=RAMiK4/morphe-patches@ccr-57f7d188-r8lymm`); yerelde
   derlenmedi, derleme hatası olursa o çalıştırmada görünür. Cihaz denemesi bekleniyor.
+- Test #164: kullanıcı iki düğmeyi de onayladı. İstekler: düğmeler en altta Ses düğmesinin üstünde olsun
+  (Paylaş, Remix, İndir, Temiz, Ses); etiketsiz eylem düğmeleri (beğeni ve yorum sayısı kalsın).
+- **Commit `37cf5e596`:** sütun Ses düğmesi ile üstündeki düğme arasına giriyor, diğer düğmeler sütun yüksekliği kadar
+  `translationY` ile yukarı kayıyor (uygulama değiştirirse yeniden; gizlenince geri alınıyor). En alttaki bulunan düğme
+  Ses sayılıyor (Ses düğmesi olmayan Shorts'ta sütun son düğmenin üstüne girer). Yeni ayar
+  `morphe_shorts_hide_action_button_labels` (varsayılan kapalı, yeniden başlatma): `hookLithoSpannableString` ile yolu
+  `shorts_action_bar.e`/`reel_action_bar.e` olan rakamsız metinler boşaltılıyor; bizim düğmelerin etiketi de yok.
+  Debug log: "Shorts action buttons: N ...", "Hiding Shorts action button label:". Test APK yt-morphe run 46201071088 (#165).
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
