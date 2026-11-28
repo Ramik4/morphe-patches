@@ -102,6 +102,23 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
+### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
+
+- **İstek:** Shorts menüsündeki "Temiz ekran" ve İndir, sağdaki eylem düğmelerinin üstünde düğme olsun.
+- **APK (21.47.483):** "Temiz ekran" YouTube'un clear mode'u, metni sunucudan geliyor. Menü komutu
+  `ReelWatchFragment.ad(state)` çağırıyor (`$ReelSequenceControllerStateKey` sınıfı); denetleyici
+  `shorts_clear_mode_global_key`, durum enum'u `REEL_CONTENT_CLEAR_MODE_STATE_ACTIVE`. Çıkış düğmesi
+  `reel_clear_mode_exit_button` (YouTube'un kendi düğmesi).
+- **Commit `0515ff062`** (dal `ccr-57f7d188-r8lymm`, upstream `dev` `13e64613f` / v2.5.0-dev.3 üzerinde): yeni yama
+  "Shorts action buttons", ayarlar `morphe_shorts_clear_screen_button` ve `morphe_shorts_download_action_button`
+  (Shorts ekranı, varsayılan açık). Fragment'a `patch_enterClearScreen` eklenip `ad(ACTIVE)` çağrılıyor, fragment
+  `r_fs` metodundan alınıyor. Düğmeler `reel_player_overlay_container` üstünde yerel görünüm; en üstteki eylem düğmesi
+  geometriden bulunuyor (sağ kenar, dar, en az 3 tane), onun üstüne yerleşip görünürlüğünü/alfasını izliyor.
+  Clear mode bulunamazsa (eski sürüm) yalnızca indirme düğmesi. Debug log: "Shorts top action button:",
+  "Shorts action buttons not found", "Turning on the clear screen".
+- Test APK yt-morphe run 46198619949 (#164, Amoled, `morphe=RAMiK4/morphe-patches@ccr-57f7d188-r8lymm`); yerelde
+  derlenmedi, derleme hatası olursa o çalıştırmada görünür. Cihaz denemesi bekleniyor.
+
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
 - **Test ortamı (kullanıcı kararı, 2026-11-25):** Morphe yama testleri artık **Amoled `app.morphe.android.youtube`**
