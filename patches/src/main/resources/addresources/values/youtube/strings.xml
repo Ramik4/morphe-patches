@@ -1552,7 +1552,7 @@ Automotive layout
     <!-- layout.shortsactionbuttons.shortsActionButtonsPatch -->
     <string name="morphe_shorts_clear_screen_button_title">Show clear screen button</string>
     <string name="morphe_shorts_clear_screen_button_summary">Adds the clear screen of the Shorts player menu to the action buttons of the Shorts player</string>
-    <string name="morphe_shorts_clear_screen_button_label">Clear screen</string>
+    <string name="morphe_shorts_clear_screen_button_label">Clear</string>
     <string name="morphe_shorts_hide_action_button_labels_title">Hide action button labels</string>
     <string name="morphe_shorts_hide_action_button_labels_summary_on">Labels of the Shorts action buttons are hidden, other than the like and comment counts</string>
     <string name="morphe_shorts_hide_action_button_labels_summary_off">Labels of the Shorts action buttons are shown</string>

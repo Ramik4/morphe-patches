@@ -45,7 +45,7 @@ val shortsActionButtonsPatch = patch(
     compatibleWith(COMPATIBILITY_YOUTUBE)
 
     execute {
-        PreferenceScreen.SHORTS.addPreferences(
+        PreferenceScreen.addShortsPlayerPreferences(
             SwitchPreference("morphe_shorts_clear_screen_button", summary = true),
             SwitchPreference("morphe_shorts_download_action_button", summary = true),
             SwitchPreference("morphe_shorts_hide_action_button_labels"),
