@@ -126,6 +126,13 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   `morphe_shorts_hide_action_button_labels` (varsayılan kapalı, yeniden başlatma): `hookLithoSpannableString` ile yolu
   `shorts_action_bar.e`/`reel_action_bar.e` olan rakamsız metinler boşaltılıyor; bizim düğmelerin etiketi de yok.
   Debug log: "Shorts action buttons: N ...", "Hiding Shorts action button label:". Test APK yt-morphe run 46201071088 (#165).
+- Test #165: etiket gizleme çalışıyor (yol `reel_action_bar.eml|...|reel_action_button.eml|...|TextType`). Sorun: tek tek
+  yukarı kaydırılan beğeni/yorum kabın sınırı dışında kırpılıyor (düğmeler 224x210 px, beğeni y=1169).
+  İstekler: İndir üstte, Temiz altta; etiket "Temiz" (İngilizce kaynak "Clear", TR Crowdin'den); ayarlar Shorts oynatıcı ekranında.
+- **Commit `3974a71ab`:** düğmelerin ortak dar ebeveyninin `setTop`'u sütun yüksekliği kadar yukarı alınıyor (düğmeler
+  sınır içinde kalıyor, dokunma çalışıyor), Ses düğmesinin ebeveyn altındaki çocuğu `translationY` ile geri iniyor;
+  her taramada (250 ms) önce geri alınıp ölçülüyor. Dar ebeveyn yoksa sütun en üstteki düğmenin üstüne. Ayarlar
+  `addShortsPlayerPreferences`. Debug log: "Shorts action buttons container:". Test APK run 46204087604 (#166).
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
