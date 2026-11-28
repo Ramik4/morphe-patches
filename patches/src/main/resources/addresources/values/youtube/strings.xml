@@ -1549,6 +1549,13 @@ Automotive layout
     <string name="morphe_skip_live_shorts_title">Skip live Shorts</string>
     <string name="morphe_skip_live_shorts_summary">Skips live streams that appear in the Shorts feed</string>
 
+    <!-- layout.shortsactionbuttons.shortsActionButtonsPatch -->
+    <string name="morphe_shorts_clear_screen_button_title">Show clear screen button</string>
+    <string name="morphe_shorts_clear_screen_button_summary">Adds the clear screen of the Shorts player menu above the action buttons of the Shorts player</string>
+    <string name="morphe_shorts_clear_screen_button_label">Clear screen</string>
+    <string name="morphe_shorts_download_action_button_title">Show download button</string>
+    <string name="morphe_shorts_download_action_button_summary">Adds a download button above the action buttons of the Shorts player</string>
+
     <!-- layout.playbackinfeeds.playbackInFeedsPatch -->
     <string name="morphe_playback_in_feeds_title">Playback in feeds</string>
     <string name="morphe_playback_in_feeds_entry_always_on">Always on</string>
