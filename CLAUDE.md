@@ -155,6 +155,7 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   Çalışma dalı `ccr-57f7d188-r8lymm` geçmiş olarak duruyor.
 - **Kullanıcı kararı (2026-11-29): tek PR.** Varsayılan değişikliği `feat/shorts-action-buttons`'a ikinci commit olarak
   eklendi (`22844e1f8`, force-push yok), açıklamada bir paragrafla belirtildi. `fix/shorts-paused-overlay-default` gereksiz.
+- Kullanıcı force-push izni verdi: dal tek commit **`a7e0dbbf3`** (upstream `dev` `80f568941` üzerinde). Bağlantı aynı.
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
