@@ -144,6 +144,19 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ve ışığa yakın pikseller (48) sayılmıyor (eski renkte takılmasın); `frosted_top_bar_backdrop` arka planı sarılıp ışık
   SRC_ATOP ile üstüne; araç çubuğu sayfanın içindeyse ışık ikinci kez çizilmiyor; güç 0xD8→0xB8, köşe 0xA0→0x78;
   radyal gradyanlar dikey ölçekle `reach` içinde bitiyor. Test APK yt-morphe run 46291526363 (#175).
+- Test #175: renk geçişleri onaylandı. Sorunlar: kaydırma başında ve sekme geçişinde bir kare ışıksız (log: YouTube
+  `frosted_top_bar_backdrop` arka planını kaydırmada yeniden atıyor; ana sayfa her sekme dönüşünde yeniden oluşuyor,
+  yeni ışık renksiz başlıyordu), Shorts rafı ve Abonelikler kanal çubuğu siyah (Litho dolguları), kanal araç çubuğu
+  kaydırınca saydam kalıyor (silinen arka plana YouTube alfa veriyordu), bildirim rozetinde siyah halka, kanal Hakkında
+  araç çubuğu siyah. İstek: ışık ekranın ~3/4'üne yumuşak insin; ayar tek olsun, Genel'de tema renklerinin üstünde.
+- **Commit `11faa2f8e`:** arka planlar silinmiyor, sarılıyor (`ColorLight` ColorDrawable alt sınıfı, renk/alfa asıl
+  drawable'a gidiyor; diğerleri `ToolbarLight`), ışık SRC_ATOP ile üstlerine; düzende eşzamanlı, her karede (OnPreDraw)
+  YouTube'un yeniden attığı arka planlar tekrar sarılıyor. Yeni ışık son sayfanın renkleriyle başlıyor. Litho: Ambient
+  mode'un Litho renk kancası (`AmbientLightController.getLithoColor`) önce `PageAmbientColors.getLithoColor`'a soruyor:
+  sayfa renginde geniş dolgular parlayan sayfadaysa saydam (bağlanmamışsa bekletilip OnPreDraw'da yeniden). Rozet
+  halkası (`new_content_count/dot`) kaldırılıyor. REACH 0.86, uzun yumuşak düşüş. Tek ayar `morphe_interface_ambient_colors`
+  ("Interface ambient colors"), `ThemePatch` finalize'da tema renkleri kategorisinin başına (`themeColorLeadingPreferences`).
+  Test APK yt-morphe run 46300237256 (#176).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
