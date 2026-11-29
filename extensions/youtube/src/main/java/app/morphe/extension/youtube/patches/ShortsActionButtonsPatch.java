@@ -43,7 +43,7 @@ import app.morphe.extension.youtube.videoplayer.ShortsDownloadButton;
  * the clear screen of the Shorts player menu, and a download button.
  * <p>
  * The action buttons are Litho components, so the buttons are views on top of the overlay of the Short,
- * placed above the sound button at the bottom, and the other action buttons are moved up to make room.
+ * placed above the topmost action button. Without labels, the action buttons are moved closer together.
  * <p>
  * Also hides the labels of the action buttons, other than the like and comment counts.
  */
@@ -55,6 +55,8 @@ public final class ShortsActionButtonsPatch {
     private static final int ICON_SIZE_DP = 28;
     private static final int MIN_CELL_WIDTH_DP = 48;
     private static final int CELL_PADDING_DP = 6;
+    /** Distance between the tops of the action buttons without labels. */
+    private static final int LABELLESS_PITCH_DP = 50;
     private static final int LABEL_TEXT_SIZE_SP = 12;
 
     /** An action button ends this close to the right side of the overlay. */
@@ -252,21 +254,18 @@ public final class ShortsActionButtonsPatch {
         /** Action buttons from top to bottom, found by the last scan. The last one is the sound button. */
         private List<WeakReference<View>> buttonRefs = new ArrayList<>();
         /**
-         * Parent of the action buttons. Its top is moved up by the height of the column, which moves the buttons up
-         * and keeps them inside its bounds, so they are still drawn and touched.
+         * Children of the parent of the action buttons with the buttons above the sound button,
+         * from top to bottom. Without labels, they are moved down closer together.
          */
-        private WeakReference<View> containerRef = new WeakReference<>(null);
-        /** Child of the container with the sound button, which is moved back down to its place. */
-        private WeakReference<View> soundRef = new WeakReference<>(null);
-        /** Top of the container as the app laid it out, and the top it was given. */
-        private int containerTop;
-        private int containerSetTop = Integer.MIN_VALUE;
-        /** Translation of the sound button before it was moved, and the translation it was given. */
-        private float soundBase;
-        private float soundSet = Float.NaN;
-        /** Bottom of the button above the sound button and the center of the buttons in the overlay, as laid out. */
-        private int aboveBottom;
+        private List<WeakReference<View>> cellRefs = new ArrayList<>();
+        /** Tops of the cells and of the sound button in the overlay, as laid out by the app. */
+        private int[] cellTops = new int[0];
+        private int soundTop;
+        /** Top and center of the topmost button in the overlay, as laid out by the app. */
+        private int topButtonTop;
         private float centerX;
+        /** Translations of the moved cells before they were moved, and the translations they were given. */
+        private final Map<View, float[]> shifts = new WeakHashMap<>();
         private int loggedButtonCount = -1;
 
         Column(ViewGroup overlay) {
@@ -277,6 +276,7 @@ public final class ShortsActionButtonsPatch {
             minActionButtonHeight = dp(context, MIN_ACTION_BUTTON_HEIGHT_DP);
             maxActionButtonHeight = dp(context, MAX_ACTION_BUTTON_HEIGHT_DP);
             minCellWidth = dp(context, MIN_CELL_WIDTH_DP);
+            labelessPitch = dp(context, LABELLESS_PITCH_DP);
 
             layout = new LinearLayout(context);
             layout.setOrientation(LinearLayout.VERTICAL);
@@ -308,7 +308,12 @@ public final class ShortsActionButtonsPatch {
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
             cell.setMinimumWidth(minCellWidth);
             final int padding = dp(context, CELL_PADDING_DP);
-            cell.setPadding(0, padding, 0, padding);
+            cell.setPadding(0, padding, 0, HIDE_LABELS ? 0 : padding);
+            if (HIDE_LABELS) {
+                // The same distance as between the action buttons without labels.
+                cell.setLayoutParams(new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, labelessPitch));
+            }
             cell.setContentDescription(label);
             cell.setOnClickListener(onClick);
 
@@ -365,7 +370,7 @@ public final class ShortsActionButtonsPatch {
                     refs.add(new WeakReference<>(button));
                 }
                 buttonRefs = refs;
-                findContainer(overlay, buttons);
+                findCells(overlay, buttons);
                 logButtons(overlay, buttons);
             }
 
@@ -386,41 +391,28 @@ public final class ShortsActionButtonsPatch {
                 layout.setAlpha(alpha);
             }
 
-            final int height = layout.getHeight();
-            View container = containerRef.get();
-            View sound = soundRef.get();
-            final float y;
-            if (container != null && sound != null) {
-                // The column takes the place between the sound button and the button above it,
-                // and the other buttons move up by its height.
-                final int top = container.getTop();
-                if (top != containerSetTop) {
-                    // Laid out again by the app.
-                    containerTop = top;
+            // Without labels, the buttons are moved down to the sound button, the same distance apart.
+            // Moving them down keeps them inside the bounds of their parent, which cuts off what is above it.
+            int top = topButtonTop;
+            final int cellCount = cellRefs.size();
+            if (HIDE_LABELS && cellCount > 0) {
+                for (int i = 0; i < cellCount; i++) {
+                    View cell = cellRefs.get(i).get();
+                    if (cell == null) {
+                        continue;
+                    }
+                    final int targetTop = soundTop - (cellCount - i) * labelessPitch;
+                    final int move = Math.max(0, targetTop - cellTops[i]);
+                    shift(cell, move);
+                    if (i == 0) {
+                        top = cellTops[0] + move;
+                    }
                 }
-                final int targetTop = containerTop - height;
-                if (top != targetTop) {
-                    container.setTop(targetTop);
-                }
-                containerSetTop = targetTop;
-
-                final float translation = sound.getTranslationY();
-                if (translation != soundSet) {
-                    soundBase = translation;
-                }
-                final float targetTranslation = soundBase + height;
-                if (translation != targetTranslation) {
-                    sound.setTranslationY(targetTranslation);
-                }
-                soundSet = targetTranslation;
-
-                y = aboveBottom - height;
-            } else {
-                // Above the topmost button.
-                y = getPositionInOverlay(overlay, buttons.get(0))[1] - height;
             }
 
+            // Above the topmost button.
             final float x = centerX - layout.getWidth() / 2f;
+            final float y = top - layout.getHeight();
             if (layout.getX() != x) {
                 layout.setX(x);
             }
@@ -445,21 +437,23 @@ public final class ShortsActionButtonsPatch {
         }
 
         /**
-         * Finds the narrow parent of all action buttons and its child with the sound button.
-         * Without them, the column is placed above the topmost button.
+         * Finds the children of the parent of all action buttons that hold the buttons above the sound button.
+         * Without them, the buttons are not moved.
          */
-        private void findContainer(ViewGroup overlay, List<View> buttons) {
-            containerRef = new WeakReference<>(null);
-            soundRef = new WeakReference<>(null);
+        private void findCells(ViewGroup overlay, List<View> buttons) {
+            cellRefs = new ArrayList<>();
+            cellTops = new int[0];
             final int count = buttons.size();
             if (count < MIN_ACTION_BUTTONS) {
                 return;
             }
 
-            View above = buttons.get(count - 2);
-            final int[] abovePosition = getPositionInOverlay(overlay, above);
-            aboveBottom = abovePosition[1] + above.getHeight();
-            centerX = abovePosition[0] + above.getWidth() / 2f;
+            final int[] topPosition = getPositionInOverlay(overlay, buttons.get(0));
+            topButtonTop = topPosition[1];
+            centerX = topPosition[0] + buttons.get(0).getWidth() / 2f;
+            if (!HIDE_LABELS) {
+                return;
+            }
 
             // Ancestors of the first button, from the button up to the overlay.
             List<View> chain = new ArrayList<>();
@@ -482,48 +476,68 @@ public final class ShortsActionButtonsPatch {
                 commonIndex = Math.max(commonIndex, chain.indexOf(ancestor));
             }
             View container = chain.get(commonIndex);
-            if (buttons.contains(container) || container.getWidth() > maxActionButtonWidth * 3 / 2) {
-                Logger.printDebug(() -> "Shorts action buttons have no narrow parent: "
-                        + container.getClass().getName() + " " + container.getWidth() + "x" + container.getHeight());
+            if (buttons.contains(container)) {
                 return;
             }
 
-            View sound = buttons.get(count - 1);
-            while (sound != null && sound.getParent() != container) {
-                ViewParent parent = sound.getParent();
-                sound = parent instanceof View parentView ? parentView : null;
+            List<View> cells = new ArrayList<>(count);
+            for (View button : buttons) {
+                View cell = button;
+                while (cell != null && cell.getParent() != container) {
+                    ViewParent parent = cell.getParent();
+                    cell = parent instanceof View parentView ? parentView : null;
+                }
+                if (cell == null || cells.contains(cell)) {
+                    // Two buttons in one child cannot be moved apart.
+                    return;
+                }
+                cells.add(cell);
             }
-            if (sound == null || isDescendant(sound, above) || sound == above) {
-                return;
+
+            soundTop = getPositionInOverlay(overlay, cells.get(count - 1))[1];
+            int[] tops = new int[count - 1];
+            List<WeakReference<View>> refs = new ArrayList<>(count - 1);
+            for (int i = 0; i < count - 1; i++) {
+                View cell = cells.get(i);
+                tops[i] = getPositionInOverlay(overlay, cell)[1];
+                refs.add(new WeakReference<>(cell));
             }
-            containerRef = new WeakReference<>(container);
-            soundRef = new WeakReference<>(sound);
-            Logger.printDebug(() -> {
-                int[] position = getPositionInOverlay(overlay, container);
-                ViewParent parent = container.getParent();
-                return "Shorts action buttons container: " + container.getClass().getName()
-                        + " " + position[0] + "," + position[1] + " " + container.getWidth() + "x" + container.getHeight()
-                        + " parent: " + (parent instanceof View parentView
-                        ? parentView.getClass().getName() + " " + parentView.getWidth() + "x" + parentView.getHeight()
-                        : parent);
-            });
+            cellTops = tops;
+            cellRefs = refs;
+        }
+
+        private void shift(View cell, float move) {
+            final float translation = cell.getTranslationY();
+            float[] shift = shifts.get(cell);
+            if (shift == null) {
+                shift = new float[]{translation, Float.NaN};
+                shifts.put(cell, shift);
+            } else if (translation != shift[1]) {
+                // The app changed the translation.
+                shift[0] = translation;
+            }
+            final float target = shift[0] + move;
+            if (translation != target) {
+                cell.setTranslationY(target);
+            }
+            shift[1] = target;
         }
 
         /**
          * Puts the action buttons back where the app placed them.
          */
         private void restore() {
-            View container = containerRef.get();
-            if (container != null && containerSetTop != Integer.MIN_VALUE && container.getTop() == containerSetTop) {
-                container.setTop(containerTop);
+            if (shifts.isEmpty()) {
+                return;
             }
-            containerSetTop = Integer.MIN_VALUE;
-
-            View sound = soundRef.get();
-            if (sound != null && !Float.isNaN(soundSet) && sound.getTranslationY() == soundSet) {
-                sound.setTranslationY(soundBase);
+            for (Map.Entry<View, float[]> entry : shifts.entrySet()) {
+                View cell = entry.getKey();
+                float[] shift = entry.getValue();
+                if (cell.getTranslationY() == shift[1]) {
+                    cell.setTranslationY(shift[0]);
+                }
             }
-            soundSet = Float.NaN;
+            shifts.clear();
         }
 
         private void logButtons(ViewGroup overlay, List<View> buttons) {
