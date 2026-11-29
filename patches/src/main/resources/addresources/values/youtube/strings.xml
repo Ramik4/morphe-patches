@@ -424,10 +424,8 @@ Limitations:
     <string name="morphe_enhanced_ambient_mode_dim_duration_title">Dim duration</string>
     <string name="morphe_enhanced_ambient_mode_dim_duration_summary">How long the light stays dim after scrolling stops. With 0 only scrolling dims the light, and it comes back as soon as scrolling stops</string>
 
-    <string name="morphe_ambient_home_page_title">Home page ambient colors</string>
-    <string name="morphe_ambient_home_page_summary">Spreads a glow of the main color of the thumbnails from the top of the home and subscriptions feeds</string>
-    <string name="morphe_ambient_channel_page_title">Channel page ambient colors</string>
-    <string name="morphe_ambient_channel_page_summary">Spreads a glow of the main color of the channel banner and avatar from the top of channel pages</string>
+    <string name="morphe_interface_ambient_colors_title">Interface ambient colors</string>
+    <string name="morphe_interface_ambient_colors_summary">Spreads a glow of the main color of the thumbnails from the top of the feeds, and of the banner and avatar from the top of channel pages</string>
 
     <string name="morphe_hide_comments_carousel_title">Enable comments carousel filter</string>
     <string name="morphe_hide_comments_carousel_summary">"• Enter a keyword or full name (e.g., Ask, Community, Hype, Listen)

@@ -262,6 +262,14 @@ private fun ResourceXml.setLauncherThemeLightStatusBar() {
     item.text = "true"
 }
 
+/**
+ * Preferences that other patches show above the theme colors of the General screen.
+ * They are added during the execution of those patches, before this patch finalizes.
+ */
+internal val themeColorLeadingPreferences = mutableListOf<BasePreference>()
+
+private var themeColorPreferences = emptyList<BasePreference>()
+
 val themePatch = baseThemePatch(
     extensionClassDescriptor = EXTENSION_CLASS,
     includeLightColor = true,
@@ -413,6 +421,15 @@ val themePatch = baseThemePatch(
         )
 
         compatibleWith(COMPATIBILITY_YOUTUBE)
+
+        finalize {
+            val preferences = themeColorLeadingPreferences + themeColorPreferences
+            PreferenceScreen.GENERAL.addPreferences(
+                *(if (preferences.isEmpty()) emptyArray<BasePreference>()
+                else arrayOf<BasePreference>(noTitleUnsortedPreferenceCategory(*preferences.toTypedArray()))),
+                SwitchPreference("morphe_gradient_loading_screen", summary = true)
+            )
+        }
     },
 
     executeBlock = {
@@ -449,38 +466,31 @@ val themePatch = baseThemePatch(
         )
 
         // A patched theme color cannot be changed, so there is nothing to select.
-        val colorPreferences = if (usePatchedThemeColor) {
-            emptyArray<BasePreference>()
+        themeColorPreferences = if (usePatchedThemeColor) {
+            emptyList()
         } else {
-            arrayOf<BasePreference>(
-                noTitleUnsortedPreferenceCategory(
-                    ListPreference(
-                        "morphe_theme_color_dark",
-                        tag = "app.morphe.extension.shared.theme.ThemeColorListPreference"
-                    ),
-                    TextPreference(
-                        "morphe_theme_color_dark_custom",
-                        tag = "app.morphe.extension.shared.settings.preference.ColorPickerPreference",
-                        inputType = InputType.TEXT_CAP_CHARACTERS
-                    ),
-                    ListPreference(
-                        "morphe_theme_color_light",
-                        tag = "app.morphe.extension.shared.theme.ThemeColorListPreference"
-                    ),
-                    TextPreference(
-                        "morphe_theme_color_light_custom",
-                        tag = "app.morphe.extension.shared.settings.preference.ColorPickerPreference",
-                        inputType = InputType.TEXT_CAP_CHARACTERS
-                    ),
-                    SwitchPreference("morphe_theme_color_change_foreground", summary = true)
-                )
+            listOf(
+                ListPreference(
+                    "morphe_theme_color_dark",
+                    tag = "app.morphe.extension.shared.theme.ThemeColorListPreference"
+                ),
+                TextPreference(
+                    "morphe_theme_color_dark_custom",
+                    tag = "app.morphe.extension.shared.settings.preference.ColorPickerPreference",
+                    inputType = InputType.TEXT_CAP_CHARACTERS
+                ),
+                ListPreference(
+                    "morphe_theme_color_light",
+                    tag = "app.morphe.extension.shared.theme.ThemeColorListPreference"
+                ),
+                TextPreference(
+                    "morphe_theme_color_light_custom",
+                    tag = "app.morphe.extension.shared.settings.preference.ColorPickerPreference",
+                    inputType = InputType.TEXT_CAP_CHARACTERS
+                ),
+                SwitchPreference("morphe_theme_color_change_foreground", summary = true)
             )
         }
-
-        PreferenceScreen.GENERAL.addPreferences(
-            *colorPreferences,
-            SwitchPreference("morphe_gradient_loading_screen", summary = true)
-        )
 
         val preferences = mutableSetOf(
             SwitchPreference("morphe_seekbar_custom_color"),

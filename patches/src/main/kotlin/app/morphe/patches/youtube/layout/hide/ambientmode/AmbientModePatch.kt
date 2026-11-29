@@ -31,6 +31,7 @@ import app.morphe.patches.shared.misc.settings.preference.NonInteractivePreferen
 import app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPreference
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
 import app.morphe.patches.youtube.layout.sponsorblock.ControlsOverlayFingerprint
+import app.morphe.patches.youtube.layout.theme.themeColorLeadingPreferences
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.misc.navigation.addBrowseFragmentHook
 import app.morphe.patches.youtube.misc.navigation.addBrowseIdHook
@@ -144,8 +145,6 @@ val ambientModePatch = patch(
                         tag = "app.morphe.extension.shared.settings.preference.SeekBarPreference",
                         selectable = true
                     ),
-                    SwitchPreference("morphe_ambient_home_page", summary = true),
-                    SwitchPreference("morphe_ambient_channel_page", summary = true),
                     SwitchPreference("morphe_bypass_ambient_mode_restrictions", summary = true),
                     SwitchPreference("morphe_disable_ambient_mode"),
                     SwitchPreference("morphe_disable_fullscreen_ambient_mode"),
@@ -200,6 +199,10 @@ val ambientModePatch = patch(
         //
         // Ambient colors of the home page and of channel pages.
         //
+        // The setting of the glow of the pages is a part of the look of the whole app, so it is
+        // shown with the theme colors.
+        themeColorLeadingPreferences.add(SwitchPreference("morphe_interface_ambient_colors", summary = true))
+
         addBrowseIdHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->setBrowseId(Ljava/lang/String;)V")
         addBrowseFragmentHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->setBrowseFragment(Ljava/lang/Object;)V")
         addBrowseViewHook(

@@ -44,7 +44,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -76,11 +76,7 @@ public final class PageAmbientColors {
         NONE, FEED, CHANNEL;
 
         boolean isEnabled() {
-            return switch (this) {
-                case FEED -> Settings.AMBIENT_HOME_PAGE.get();
-                case CHANNEL -> Settings.AMBIENT_CHANNEL_PAGE.get();
-                default -> false;
-            };
+            return this != NONE && Settings.INTERFACE_AMBIENT_COLORS.get();
         }
     }
 
@@ -99,7 +95,7 @@ public final class PageAmbientColors {
     private static final long CLEAR_DELAY_MS = 120;
 
     /** How far down the window the glow reaches, of its height. */
-    private static final float REACH = 0.72f;
+    private static final float REACH = 0.86f;
     /** Width of the readback of the page, in pixels. */
     private static final int SAMPLE_WIDTH = 48;
     private static final int HUE_BINS = 24;
@@ -144,6 +140,40 @@ public final class PageAmbientColors {
             if (overlayId != 0 && overlayId == id) return true;
         }
         return false;
+    }
+
+    /** The colors of the page shown last, which a new page starts with. */
+    private static boolean hasSeedColors;
+    private static int seedPrimary, seedAccent;
+
+    /** The new content indicators of the top bar, which have a ring of the page color. */
+    private static final String[] INDICATOR_ID_NAMES = {"new_content_count", "new_content_dot"};
+    private static int[] indicatorIds;
+    private static final Map<Drawable, Boolean> ringsRemoved = new WeakHashMap<>();
+
+    private static boolean isIndicatorId(int id) {
+        if (id == View.NO_ID) return false;
+        if (indicatorIds == null) {
+            indicatorIds = new int[INDICATOR_ID_NAMES.length];
+            for (int i = 0; i < INDICATOR_ID_NAMES.length; i++) {
+                indicatorIds[i] = ResourceUtils.getIdentifier(ResourceType.ID, INDICATOR_ID_NAMES[i]);
+            }
+        }
+        for (int indicatorId : indicatorIds) {
+            if (indicatorId != 0 && indicatorId == id) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The ring of an indicator is drawn with the page color, which is a dark ring on the glow.
+     * On a page without the glow the ring is not seen, so it is not given back.
+     */
+    private static void removeIndicatorRing(View indicator) {
+        if (!(indicator.getBackground() instanceof GradientDrawable shape) || ringsRemoved.containsKey(shape)) return;
+        GradientDrawable mutated = (GradientDrawable) shape.mutate();
+        mutated.setStroke(0, Color.TRANSPARENT);
+        ringsRemoved.put(mutated, Boolean.TRUE);
     }
 
     private static boolean isCurrent(@Nullable Object fragment) {
@@ -358,11 +388,117 @@ public final class PageAmbientColors {
         }
         View toolbar = NavigationBar.getToolbarLayout();
         if (toolbar == null) return;
-        if (!(toolbar.getBackground() instanceof ToolbarLight)) {
+        if (!(toolbar.getBackground() instanceof Overlay)) {
             if (lights.isEmpty()) return;
             toolbar.setBackground(new ToolbarLight(toolbar, toolbar.getBackground()));
         }
         toolbar.invalidate();
+    }
+
+    /** Litho backgrounds of the page color that wait to be mounted in the page. Main thread. */
+    private static final Map<Drawable, Boolean> lithoPending = new WeakHashMap<>();
+    /** Litho backgrounds of the page color the glow shows through. Main thread. */
+    private static final Map<Drawable, Boolean> lithoSeeThrough = new WeakHashMap<>();
+
+    /**
+     * Injection point, from the Litho color hook of the Ambient mode patch.
+     * <p>
+     * Litho draws backgrounds such as those of the Shorts shelf, the bar of the channels of the
+     * subscriptions feed and the cards of the feed card layout itself, and not as the
+     * background of a view. Those of the page color are transparent in a glowing page.
+     *
+     * @return The color to draw the drawable with.
+     */
+    public static int getLithoColor(Drawable drawable, int color) {
+        if (!isAvailable() || Looper.myLooper() != Looper.getMainLooper()
+                || !Settings.INTERFACE_AMBIENT_COLORS.get()) {
+            return color;
+        }
+        try {
+            if (Color.alpha(color) < 0xF0 || distance(color, ThemeUtils.getAppBackgroundColor()) > 12) {
+                lithoSeeThrough.remove(drawable);
+                lithoPending.remove(drawable);
+                return color;
+            }
+            View host = hostOf(drawable);
+            PageLight light = shownLight();
+            View root = light == null ? null : light.rootRef.get();
+            if (host == null || !host.isAttachedToWindow() || root == null) {
+                // The color is often chosen before the drawable is mounted.
+                lithoSeeThrough.remove(drawable);
+                lithoPending.put(drawable, Boolean.TRUE);
+                return color;
+            }
+            lithoPending.remove(drawable);
+            // Not the small backgrounds of buttons.
+            if (!isInside(host, root) || drawable.getBounds().width() < root.getWidth() / 2) {
+                lithoSeeThrough.remove(drawable);
+                return color;
+            }
+            lithoSeeThrough.put(drawable, Boolean.TRUE);
+            // A drawable keeps the color it has when it is given the color 0.
+            return color & 0x00FFFFFF;
+        } catch (Exception ex) {
+            Logger.printException(() -> "Page ambient colors getLithoColor failure", ex);
+            return color;
+        }
+    }
+
+    @Nullable
+    private static View hostOf(Drawable drawable) {
+        Drawable.Callback callback = drawable.getCallback();
+        while (callback instanceof Drawable parent) {
+            callback = parent.getCallback();
+        }
+        return callback instanceof View view ? view : null;
+    }
+
+    /**
+     * Litho mounts a drawable again elsewhere and keeps its color while its bounds stay the same.
+     * The drawables that left the page get their color back, and those mounted in it lose it.
+     */
+    private static void updateLithoDrawables(View root) {
+        if (lithoPending.isEmpty() && lithoSeeThrough.isEmpty()) return;
+        List<Drawable> changed = new ArrayList<>();
+        for (Iterator<Drawable> iterator = lithoSeeThrough.keySet().iterator(); iterator.hasNext(); ) {
+            Drawable drawable = iterator.next();
+            if (drawable == null) continue;
+            View host = hostOf(drawable);
+            if (host == null || !isInside(host, root)) {
+                iterator.remove();
+                changed.add(drawable);
+            }
+        }
+        for (Iterator<Drawable> iterator = lithoPending.keySet().iterator(); iterator.hasNext(); ) {
+            Drawable drawable = iterator.next();
+            if (drawable == null) continue;
+            View host = hostOf(drawable);
+            if (host == null || !host.isAttachedToWindow()) continue;
+            iterator.remove();
+            if (isInside(host, root)) changed.add(drawable);
+        }
+        // This calls getLithoColor, which adds the drawables to the maps again.
+        for (Drawable drawable : changed) {
+            chooseColorAgain(drawable);
+        }
+    }
+
+    private static void restoreLithoDrawables() {
+        List<Drawable> drawables = new ArrayList<>(lithoSeeThrough.keySet());
+        lithoSeeThrough.clear();
+        for (Drawable drawable : drawables) {
+            if (drawable != null) chooseColorAgain(drawable);
+        }
+    }
+
+    /**
+     * The color of a drawable is chosen when its bounds change.
+     */
+    private static void chooseColorAgain(Drawable drawable) {
+        Rect bounds = new Rect(drawable.getBounds());
+        drawable.setBounds(0, 0, 0, 0);
+        drawable.setBounds(bounds);
+        drawable.invalidateSelf();
     }
 
     private static boolean isInside(View view, View ancestor) {
@@ -470,10 +606,10 @@ public final class PageAmbientColors {
         private int shaderPrimary, shaderAccent, shaderWidth, shaderHeight;
         private boolean shaderDark;
 
-        private final IdentityHashMap<View, Drawable> cleared = new IdentityHashMap<>();
         private final Runnable clearRunnable = this::clearPageBackgrounds;
         private final Runnable sampleRunnable = this::sample;
         private final ViewTreeObserver.OnGlobalLayoutListener layoutListener = this::onLayout;
+        private final ViewTreeObserver.OnPreDrawListener preDrawListener = this::onPreDraw;
         private final ViewTreeObserver.OnScrollChangedListener scrollListener = this::onScrolled;
         private boolean listening;
         private boolean loggedBackgrounds;
@@ -486,6 +622,13 @@ public final class PageAmbientColors {
                 original.setCallback(this);
             }
             root.setBackground(this);
+            // A new page, as the home page that is made again when its tab is selected, starts
+            // with the colors of the page shown last, and does not fade in from nothing.
+            if (hasSeedColors) {
+                fromPrimary = toPrimary = seedPrimary;
+                fromAccent = toAccent = seedAccent;
+                hasColors = true;
+            }
             root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override
                 public void onViewAttachedToWindow(@NonNull View view) {
@@ -529,6 +672,7 @@ public final class PageAmbientColors {
             handler.removeCallbacks(sampleRunnable);
             if (isLit()) {
                 listen(true);
+                if (isCurrent()) clearPageBackgrounds();
                 handler.postDelayed(clearRunnable, CLEAR_DELAY_MS);
                 for (long delay : FIRST_SAMPLES_MS) {
                     handler.postDelayed(() -> {
@@ -551,17 +695,46 @@ public final class PageAmbientColors {
             if (listen) {
                 observer.addOnGlobalLayoutListener(layoutListener);
                 observer.addOnScrollChangedListener(scrollListener);
+                observer.addOnPreDrawListener(preDrawListener);
             } else {
                 observer.removeOnGlobalLayoutListener(layoutListener);
                 observer.removeOnScrollChangedListener(scrollListener);
+                observer.removeOnPreDrawListener(preDrawListener);
             }
         }
 
+        /**
+         * Before the frame is drawn, so that a new background never shows without the glow.
+         */
         private void onLayout() {
             View root = rootRef.get();
-            if (root == null || !root.isShown()) return;
+            if (root == null || !root.isShown() || !isCurrent()) return;
             handler.removeCallbacks(clearRunnable);
-            handler.postDelayed(clearRunnable, CLEAR_DELAY_MS);
+            clearPageBackgrounds();
+        }
+
+        /**
+         * The app sets some backgrounds again without a layout, as the blur behind the top bar
+         * when the page starts to scroll. They are drawn with the glow over them again before
+         * the frame is drawn.
+         */
+        private boolean onPreDraw() {
+            try {
+                View root = rootRef.get();
+                if (root == null || !isLit() || !isCurrent() || !root.isShown()) return true;
+                for (View view : overlayViews.keySet()) {
+                    if (view == null) continue;
+                    Drawable background = view.getBackground();
+                    if (background == null || background instanceof Overlay || !isInside(view, root)) continue;
+                    Drawable overlay = overlayFor(view, background, ThemeUtils.getAppBackgroundColor(),
+                            isOverlayId(view.getId()));
+                    if (overlay != null) view.setBackground(overlay);
+                }
+                updateLithoDrawables(root);
+            } catch (Exception ex) {
+                Logger.printException(() -> "Page ambient colors onPreDraw failure", ex);
+            }
+            return true;
         }
 
         private final Runnable scrollSampleRunnable = () -> {
@@ -584,19 +757,23 @@ public final class PageAmbientColors {
         }
 
         /**
-         * Makes the page colored backgrounds in the page transparent, such as the bar of the
-         * tabs and the header of a channel, so the glow shows through them.
+         * Draws the glow over the page colored backgrounds in the page, such as the bar of the
+         * tabs, the toolbar of a channel and the blur behind the top bar. These keep their own
+         * background, which the app can still change, as the toolbar of a channel that is filled
+         * once the page is scrolled: the glow is drawn only where they are filled, and on the
+         * page color it looks the same as the glow behind them.
          */
         private void clearPageBackgrounds() {
             try {
                 View root = rootRef.get();
                 if (root == null || !isLit() || !root.isShown()) return;
                 List<String> kept = loggedBackgrounds ? null : new ArrayList<>();
-                clearPageBackgrounds(root, root, root.getWidth() / 2, ThemeUtils.getAppBackgroundColor(), kept, 0);
+                List<String> wrapped = loggedBackgrounds ? null : new ArrayList<>();
+                clearPageBackgrounds(root, root, root.getWidth() / 2, ThemeUtils.getAppBackgroundColor(),
+                        kept, wrapped, 0);
                 if (kept != null) {
                     loggedBackgrounds = true;
-                    final int count = cleared.size();
-                    Logger.printDebug(() -> "Page ambient colors cleared: " + count + " kept backgrounds: " + kept);
+                    Logger.printDebug(() -> "Page ambient colors glow over: " + wrapped + " kept backgrounds: " + kept);
                 }
             } catch (Exception ex) {
                 Logger.printException(() -> "clearPageBackgrounds failure", ex);
@@ -604,26 +781,20 @@ public final class PageAmbientColors {
         }
 
         private void clearPageBackgrounds(View view, View root, int minWidth, int pageColor,
-                                          @Nullable List<String> kept, int depth) {
-            if (view.getVisibility() != View.VISIBLE || depth > 40) return;
-            if (view != root && isOverlayId(view.getId())) {
-                // Shown when the page is scrolled: the glow is drawn over it.
-                Drawable background = view.getBackground();
-                if (background != null && !(background instanceof ToolbarLight)) {
-                    view.setBackground(new ToolbarLight(view, background));
-                }
-                overlayViews.put(view, Boolean.TRUE);
-            } else if (view != root) {
-                Drawable background = view.getBackground();
-                if (background != null && view.getWidth() >= minWidth
-                        && !(background instanceof PageLight) && !cleared.containsKey(view)) {
-                    if (isPageColored(background, pageColor)) {
-                        cleared.put(view, background);
-                        view.setBackground(null);
-                    } else if (kept != null && kept.size() < 20) {
-                        kept.add(view.getClass().getSimpleName() + "/" + idName(view) + "/"
-                                + background.getClass().getSimpleName() + "/" + colorOf(background));
-                    }
+                                          @Nullable List<String> kept, @Nullable List<String> wrapped,
+                                          int depth) {
+            if (depth > 40) return;
+            final int id = view.getId();
+            if (view != root && isOverlayId(id)) {
+                // Also while hidden, as it is shown when the page starts to scroll.
+                wrapBackground(view, pageColor, minWidth, kept, wrapped);
+            }
+            if (view.getVisibility() != View.VISIBLE) return;
+            if (view != root && !isOverlayId(id)) {
+                if (isIndicatorId(id)) {
+                    removeIndicatorRing(view);
+                } else {
+                    wrapBackground(view, pageColor, minWidth, kept, wrapped);
                 }
             }
             if (view instanceof ViewGroup group) {
@@ -632,12 +803,32 @@ public final class PageAmbientColors {
                 for (int i = 0, count = group.getChildCount(); i < count; i++) {
                     View child = group.getChildAt(i);
                     if (list && child.getWidth() < minWidth) continue;
-                    clearPageBackgrounds(child, root, minWidth, pageColor, kept, depth + 1);
+                    clearPageBackgrounds(child, root, minWidth, pageColor, kept, wrapped, depth + 1);
                 }
             }
         }
 
-        private static String idName(View view) {
+        private void wrapBackground(View view, int pageColor, int minWidth,
+                                    @Nullable List<String> kept, @Nullable List<String> wrapped) {
+            Drawable background = view.getBackground();
+            if (background == null || background instanceof Overlay || background instanceof PageLight) return;
+            final boolean overlayId = isOverlayId(view.getId());
+            if (!overlayId && view.getWidth() < minWidth) return;
+            Drawable overlay = overlayFor(view, background, pageColor, overlayId);
+            if (overlay != null) {
+                view.setBackground(overlay);
+                overlayViews.put(view, Boolean.TRUE);
+                if (wrapped != null && wrapped.size() < 20) {
+                    wrapped.add(view.getClass().getSimpleName() + "/" + idName(view) + "/"
+                            + background.getClass().getSimpleName() + "/" + colorOf(background));
+                }
+            } else if (kept != null && kept.size() < 20) {
+                kept.add(view.getClass().getSimpleName() + "/" + idName(view) + "/"
+                        + background.getClass().getSimpleName() + "/" + colorOf(background));
+            }
+        }
+
+        static String idName(View view) {
             try {
                 return view.getId() == View.NO_ID ? "" : view.getResources().getResourceEntryName(view.getId());
             } catch (Exception ex) {
@@ -663,28 +854,40 @@ public final class PageAmbientColors {
             return null;
         }
 
-        private static boolean isPageColored(Drawable background, int pageColor) {
-            Integer color = solidColor(background);
-            return color != null && Color.alpha(color) == 255 && distance(color, pageColor) <= 12;
+        /**
+         * @return The background with the glow drawn over it, or null if it is not of the page.
+         *         A transparent color is of the page too, as the app can fill it later.
+         */
+        @Nullable
+        private static Drawable overlayFor(View view, Drawable background, int pageColor, boolean always) {
+            if (background instanceof ColorDrawable color) {
+                final int value = color.getColor();
+                if (always || Color.alpha(value) == 0 || distance(value, pageColor) <= 12) {
+                    // Still a ColorDrawable, which the app may expect its background to be.
+                    return new ColorLight(view, color);
+                }
+                return null;
+            }
+            if (always) return new ToolbarLight(view, background);
+            if (background instanceof GradientDrawable) {
+                Integer color = solidColor(background);
+                if (color != null && Color.alpha(color) > 0 && distance(color, pageColor) <= 12) {
+                    return new ToolbarLight(view, background);
+                }
+            }
+            return null;
         }
 
         private void restoreBackgrounds() {
             View root = rootRef.get();
-            if (root != null) {
-                for (View view : new ArrayList<>(overlayViews.keySet())) {
-                    if (view != null && isInside(view, root)
-                            && view.getBackground() instanceof ToolbarLight overlay) {
-                        view.setBackground(overlay.original);
-                        overlayViews.remove(view);
-                    }
+            if (root == null) return;
+            for (View view : new ArrayList<>(overlayViews.keySet())) {
+                if (view != null && isInside(view, root) && view.getBackground() instanceof Overlay overlay) {
+                    view.setBackground(overlay.original());
+                    overlayViews.remove(view);
                 }
             }
-            for (Map.Entry<View, Drawable> entry : cleared.entrySet()) {
-                if (entry.getKey().getBackground() == null) {
-                    entry.getKey().setBackground(entry.getValue());
-                }
-            }
-            cleared.clear();
+            restoreLithoDrawables();
         }
 
         /**
@@ -723,11 +926,13 @@ public final class PageAmbientColors {
                 shaderDark = dark;
                 final int strength = dark ? 0xB8 : 0xA8;
                 // An eased fall off, so that the glow has no visible end.
+                // A long and soft fall off over most of the screen, with the same strength at the top.
                 verticalPaint.setShader(new LinearGradient(0, 0, 0, reach,
-                        new int[]{withAlpha(primary, strength), withAlpha(primary, strength * 80 / 100),
-                                withAlpha(primary, strength * 50 / 100), withAlpha(primary, strength * 22 / 100),
-                                withAlpha(primary, strength * 6 / 100), withAlpha(primary, 0)},
-                        new float[]{0f, 0.18f, 0.4f, 0.62f, 0.82f, 1f}, Shader.TileMode.CLAMP));
+                        new int[]{withAlpha(primary, strength), withAlpha(primary, strength * 88 / 100),
+                                withAlpha(primary, strength * 68 / 100), withAlpha(primary, strength * 46 / 100),
+                                withAlpha(primary, strength * 27 / 100), withAlpha(primary, strength * 13 / 100),
+                                withAlpha(primary, strength * 4 / 100), withAlpha(primary, 0)},
+                        new float[]{0f, 0.12f, 0.27f, 0.43f, 0.59f, 0.74f, 0.88f, 1f}, Shader.TileMode.CLAMP));
                 // Brighter in the top left corner, as light falling in.
                 int bright = brighter(primary, dark);
                 // Both lights end above the end of the glow, also on a wide screen,
@@ -983,6 +1188,13 @@ public final class PageAmbientColors {
             toAccent = accent;
             hasColors = true;
             fadeStart = SystemClock.uptimeMillis();
+            if (isCurrent()) {
+                hasSeedColors = true;
+                seedPrimary = primary;
+                seedAccent = accent;
+                View root = rootRef.get();
+                if (root != null) updateLithoDrawables(root);
+            }
             Logger.printDebug(() -> "Page ambient colors: " + page + " "
                     + Integer.toHexString(primary) + " " + Integer.toHexString(accent));
             invalidateSelf();
@@ -1033,11 +1245,161 @@ public final class PageAmbientColors {
     /**
      * The background of the toolbar, which shows the part of the glow of the page behind it.
      */
-    private static final class ToolbarLight extends Drawable implements Drawable.Callback {
+    /**
+     * A background that is drawn with the part of the glow of the page behind it over it.
+     */
+    private interface Overlay {
+        @Nullable
+        Drawable original();
+    }
+
+    private static final int[] overlayLocation = new int[2];
+
+    private static void drawOverlay(Canvas canvas, @Nullable View view, @Nullable Drawable original, Rect bounds) {
+        if (original != null) {
+            original.setBounds(bounds);
+        }
+        PageLight light = shownLight();
+        if (view == null || light == null) {
+            if (original != null) original.draw(canvas);
+            return;
+        }
+        View root = light.rootRef.get();
+        view.getLocationInWindow(overlayLocation);
+        if (root != null && isInside(view, root)) {
+            // The page already glows behind it. The glow is only drawn over what the background
+            // fills, as the bar that is filled when the page is scrolled, and not twice.
+            if (original == null) return;
+            if (original instanceof ColorDrawable color) {
+                final int alpha = Color.alpha(color.getColor()) * color.getAlpha() / 255;
+                if (alpha == 0) return;
+                if (alpha == 255) {
+                    // Filled: the same without a layer.
+                    original.draw(canvas);
+                    light.drawGlow(canvas, bounds, overlayLocation[0], overlayLocation[1], false);
+                    return;
+                }
+            }
+            int layer = canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null);
+            original.draw(canvas);
+            light.drawGlow(canvas, bounds, overlayLocation[0], overlayLocation[1], false, true);
+            canvas.restoreToCount(layer);
+            return;
+        }
+        if (original != null) original.draw(canvas);
+        light.drawGlow(canvas, bounds, overlayLocation[0], overlayLocation[1], false);
+    }
+
+    /**
+     * A color background with the glow over it. It is still a ColorDrawable, and its color and
+     * alpha are those of the background it draws.
+     */
+    private static final class ColorLight extends ColorDrawable implements Overlay, Drawable.Callback {
+        private final WeakReference<View> viewRef;
+        @Nullable
+        private ColorDrawable original;
+
+        ColorLight(View view, ColorDrawable background) {
+            super(background.getColor());
+            viewRef = new WeakReference<>(view);
+            original = background;
+            background.setCallback(this);
+        }
+
+        @Nullable
+        @Override
+        public Drawable original() {
+            return original;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            drawOverlay(canvas, viewRef.get(), original, getBounds());
+        }
+
+        @Override
+        public void setColor(int color) {
+            if (original == null) {
+                // From the constructor of ColorDrawable.
+                super.setColor(color);
+            } else {
+                original.setColor(color);
+            }
+        }
+
+        @Override
+        public int getColor() {
+            return original == null ? super.getColor() : original.getColor();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            if (original == null) {
+                super.setAlpha(alpha);
+            } else {
+                original.setAlpha(alpha);
+            }
+        }
+
+        @Override
+        public int getAlpha() {
+            return original == null ? super.getAlpha() : original.getAlpha();
+        }
+
+        @Override
+        public void setTintList(@Nullable ColorStateList tint) {
+            if (original == null) {
+                super.setTintList(tint);
+            } else {
+                original.setTintList(tint);
+            }
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+            if (original == null) {
+                super.setColorFilter(colorFilter);
+            } else {
+                original.setColorFilter(colorFilter);
+            }
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+
+        @NonNull
+        @Override
+        public Drawable mutate() {
+            return this;
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull Rect bounds) {
+            if (original != null) original.setBounds(bounds);
+        }
+
+        @Override
+        public void invalidateDrawable(@NonNull Drawable who) {
+            invalidateSelf();
+        }
+
+        @Override
+        public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
+            scheduleSelf(what, when);
+        }
+
+        @Override
+        public void unscheduleDrawable(@NonNull Drawable who, @NonNull Runnable what) {
+            unscheduleSelf(what);
+        }
+    }
+
+    private static final class ToolbarLight extends Drawable implements Overlay, Drawable.Callback {
         private final WeakReference<View> viewRef;
         @Nullable
         final Drawable original;
-        private final int[] location = new int[2];
 
         ToolbarLight(View view, @Nullable Drawable background) {
             viewRef = new WeakReference<>(view);
@@ -1045,36 +1407,17 @@ public final class PageAmbientColors {
             if (background != null) {
                 background.setCallback(this);
             }
-            Logger.printDebug(() -> "Page ambient colors overlay: " + PageLight.idName(view)
-                    + " background: " + background);
+        }
+
+        @Nullable
+        @Override
+        public Drawable original() {
+            return original;
         }
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            if (original != null) {
-                original.setBounds(getBounds());
-            }
-            View view = viewRef.get();
-            PageLight light = shownLight();
-            if (view == null || light == null) {
-                if (original != null) original.draw(canvas);
-                return;
-            }
-            View root = light.rootRef.get();
-            view.getLocationInWindow(location);
-            if (root != null && isInside(view, root)) {
-                // The page already glows behind it. The glow is only drawn over what the background
-                // fills, as the bar that is filled when the page is scrolled, and not twice.
-                if (original == null) return;
-                Rect bounds = getBounds();
-                int layer = canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null);
-                original.draw(canvas);
-                light.drawGlow(canvas, bounds, location[0], location[1], false, true);
-                canvas.restoreToCount(layer);
-                return;
-            }
-            if (original != null) original.draw(canvas);
-            light.drawGlow(canvas, getBounds(), location[0], location[1], false);
+            drawOverlay(canvas, viewRef.get(), original, getBounds());
         }
 
         @Override
