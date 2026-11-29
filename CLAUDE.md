@@ -157,6 +157,17 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   halkası (`new_content_count/dot`) kaldırılıyor. REACH 0.86, uzun yumuşak düşüş. Tek ayar `morphe_interface_ambient_colors`
   ("Interface ambient colors"), `ThemePatch` finalize'da tema renkleri kategorisinin başına (`themeColorLeadingPreferences`).
   Test APK yt-morphe run 46300237256 (#176).
+- Test #176: titreme, yayılma, rozet halkası, ayar yeri onaylandı. Hâlâ: Shorts rafı/Abonelikler kanal çubuğu siyah
+  (Litho kancası logda hiç görünmüyor; eşik ±12 dardı), kanal araç çubuğu kaydırınca saydam (log: `Toolbar` ColorDrawable
+  sarılıyor; YouTube'un tasarımı saydam çubuk + bulanıklık), Hakkında araç çubuğu siyah (görünüm arka planı değil,
+  muhtemelen appbar `kbl` dolgusu), "Sen"e geçişte anlık keskin kesik (sayfa dışındaki araç çubuğuna düz ışık), kanal
+  sayfasında durum çubuğu siyah.
+- **Commit'ler `d97d7de14`, `28b371506`:** kanal sayfalarında üstteki `Toolbar` her zaman sayfa rengi + ışıkla dolu
+  (`makeOpaqueToolbar`, opak `ColorLight`/`ToolbarLight`; yatayda bannerın üst kısmını örtebilir); sayfa dışında ışık
+  yalnızca SRC_ATOP (keskin kesik gitmeli); durum çubuğu rengi sayfa rengindeyse saydam yapılıp pencere arka planına
+  (decor) yalnızca sayfanın dışında ışık; Litho: `AmbientLightMath.seeThroughColor` (izleme sayfasıyla aynı kural),
+  ana iş parçacığı dışından gelenler bekletiliyor, debug log "Page ambient colors Litho fill:". Ayar açıklaması
+  yenilendi. Test APK yt-morphe run 46306100899 (#177).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
