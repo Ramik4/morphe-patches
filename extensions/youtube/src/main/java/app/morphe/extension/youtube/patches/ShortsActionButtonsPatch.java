@@ -42,8 +42,9 @@ import app.morphe.extension.youtube.videoplayer.ShortsDownloadButton;
  * Adds buttons to the action buttons on the right side of the Shorts player:
  * the clear screen of the Shorts player menu, and a download button.
  * <p>
- * The action buttons are Litho components, so the buttons are views on top of the overlay of the Short,
- * placed above the topmost action button. Without labels, the action buttons are moved closer together.
+ * The buttons are views on top of the overlay of the Short, placed below the menu button at the top right
+ * of the Shorts header, or above the topmost action button if the header has no menu button.
+ * Without labels, the action buttons are moved closer together.
  * <p>
  * Also hides the labels of the action buttons, other than the like and comment counts.
  */
@@ -70,6 +71,26 @@ public final class ShortsActionButtonsPatch {
     private static final int MIN_ACTION_BUTTONS = 3;
 
     private static final long SCAN_INTERVAL_MILLISECONDS = 250;
+
+    /** The menu button of the Shorts header is at the top right of the window. */
+    private static final float HEADER_MAX_TOP_FRACTION = 0.2f;
+    private static final int HEADER_BUTTON_END_DP = 40;
+    private static final int MIN_HEADER_BUTTON_SIZE_DP = 24;
+    private static final int MAX_HEADER_BUTTON_SIZE_DP = 80;
+    /** Rows below the header, such as the feed filter chips shown while paused. */
+    private static final float MIN_HEADER_ROW_WIDTH_FRACTION = 0.6f;
+    private static final int MAX_HEADER_ROW_HEIGHT_DP = 80;
+    private static final int MAX_HEADER_ROW_GAP_DP = 72;
+    private static final int HEADER_GAP_DP = 4;
+
+    /** Tag of the views of this patch, which are not buttons or rows of the app. */
+    private static final Object OWN_VIEW_TAG = new Object();
+
+    /** Menu button of the Shorts header that the buttons are placed below, found by the last scan. */
+    private static WeakReference<View> headerButtonRef = new WeakReference<>(null);
+    /** Rows right below the header, which the buttons are placed below while they are shown. */
+    private static List<WeakReference<View>> headerRowRefs = new ArrayList<>();
+    private static String loggedHeader = "";
 
     /** The Shorts fragment that started playback last, which the clear screen is turned on for. */
     private static WeakReference<Object> reelWatchFragmentRef = new WeakReference<>(null);
@@ -182,6 +203,7 @@ public final class ShortsActionButtonsPatch {
                         if (scan) {
                             lastScan = now;
                             attachColumns(root);
+                            findHeader(root.getRootView());
                         }
                         for (Column column : columns.values()) {
                             column.update(scan);
@@ -219,6 +241,159 @@ public final class ShortsActionButtonsPatch {
         }
     }
 
+    /**
+     * Finds the menu button at the top right of the Shorts header, and the rows right below the header.
+     */
+    private static void findHeader(View window) {
+        final int width = window.getWidth();
+        final int height = window.getHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        Context context = window.getContext();
+        View[] button = new View[1];
+        int[] buttonBounds = new int[4];
+        if (window instanceof ViewGroup group) {
+            findHeaderButton(group, 0, 0, width, height, dp(context, HEADER_BUTTON_END_DP),
+                    dp(context, MIN_HEADER_BUTTON_SIZE_DP), dp(context, MAX_HEADER_BUTTON_SIZE_DP),
+                    button, buttonBounds);
+        }
+        headerButtonRef = new WeakReference<>(button[0]);
+
+        List<View> rows = new ArrayList<>();
+        List<int[]> rowBounds = new ArrayList<>();
+        if (button[0] != null && window instanceof ViewGroup group) {
+            final int buttonBottom = buttonBounds[1] + buttonBounds[3];
+            findHeaderRows(group, 0, 0, Math.round(width * MIN_HEADER_ROW_WIDTH_FRACTION),
+                    dp(context, MAX_HEADER_ROW_HEIGHT_DP), buttonBottom - dp(context, 8),
+                    buttonBottom + dp(context, MAX_HEADER_ROW_GAP_DP), rows, rowBounds);
+        }
+        List<WeakReference<View>> refs = new ArrayList<>(rows.size());
+        for (View row : rows) {
+            refs.add(new WeakReference<>(row));
+        }
+        headerRowRefs = refs;
+
+        {
+            // Logged when the header changes.
+            StringBuilder builder = new StringBuilder();
+            if (button[0] == null) {
+                builder.append("none");
+            } else {
+                appendView(builder, button[0], buttonBounds);
+                for (int i = 0; i < rows.size(); i++) {
+                    builder.append(" row: ");
+                    appendView(builder, rows.get(i), rowBounds.get(i));
+                }
+            }
+            String header = builder.toString();
+            if (!header.equals(loggedHeader)) {
+                loggedHeader = header;
+                Logger.printDebug(() -> "Shorts header button: " + header);
+            }
+        }
+    }
+
+    private static void appendView(StringBuilder builder, View view, int[] bounds) {
+        builder.append(view.getClass().getName());
+        if (view.getId() != View.NO_ID) {
+            try {
+                builder.append(" #").append(view.getResources().getResourceEntryName(view.getId()));
+            } catch (Exception ignored) {
+            }
+        }
+        CharSequence description = view.getContentDescription();
+        if (Utils.isNotEmpty(description)) {
+            builder.append(" '").append(description).append("'");
+        }
+        builder.append(" ").append(bounds[0]).append(",").append(bounds[1])
+                .append(" ").append(bounds[2]).append("x").append(bounds[3]);
+    }
+
+    private static void findHeaderButton(ViewGroup group, int offsetX, int offsetY, int width, int height,
+                                         int buttonEnd, int minSize, int maxSize,
+                                         View[] button, int[] buttonBounds) {
+        for (int i = 0, count = group.getChildCount(); i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE || child.getTag() == OWN_VIEW_TAG) {
+                continue;
+            }
+            final int left = offsetX + child.getLeft() + Math.round(child.getTranslationX());
+            final int top = offsetY + child.getTop() + Math.round(child.getTranslationY());
+            final int childWidth = child.getWidth();
+            final int childHeight = child.getHeight();
+            if (top > height * HEADER_MAX_TOP_FRACTION || left >= width || top + childHeight <= 0) {
+                continue;
+            }
+
+            if (top >= 0 && childWidth >= minSize && childWidth <= maxSize
+                    && childHeight >= minSize && childHeight <= maxSize
+                    && left + childWidth >= width - buttonEnd && left + childWidth <= width + buttonEnd
+                    && (child.isClickable() || Utils.isNotEmpty(child.getContentDescription()))) {
+                // The topmost, then the rightmost.
+                if (button[0] == null || top < buttonBounds[1]
+                        || (top == buttonBounds[1] && left > buttonBounds[0])) {
+                    button[0] = child;
+                    buttonBounds[0] = left;
+                    buttonBounds[1] = top;
+                    buttonBounds[2] = childWidth;
+                    buttonBounds[3] = childHeight;
+                }
+                // Views inside a button are part of it.
+                continue;
+            }
+            if (child instanceof ViewGroup childGroup) {
+                findHeaderButton(childGroup, left - child.getScrollX(), top - child.getScrollY(),
+                        width, height, buttonEnd, minSize, maxSize, button, buttonBounds);
+            }
+        }
+    }
+
+    private static void findHeaderRows(ViewGroup group, int offsetX, int offsetY, int minWidth, int maxHeight,
+                                       int minTop, int maxTop, List<View> rows, List<int[]> rowBounds) {
+        for (int i = 0, count = group.getChildCount(); i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0.01f
+                    || child.getTag() == OWN_VIEW_TAG) {
+                continue;
+            }
+            final int left = offsetX + child.getLeft() + Math.round(child.getTranslationX());
+            final int top = offsetY + child.getTop() + Math.round(child.getTranslationY());
+            final int childWidth = child.getWidth();
+            final int childHeight = child.getHeight();
+            if (top > maxTop) {
+                continue;
+            }
+            if (top >= minTop && childWidth >= minWidth && childHeight > 0 && childHeight <= maxHeight) {
+                rows.add(child);
+                rowBounds.add(new int[]{left, top, childWidth, childHeight});
+                continue;
+            }
+            if (child instanceof ViewGroup childGroup) {
+                findHeaderRows(childGroup, left - child.getScrollX(), top - child.getScrollY(),
+                        minWidth, maxHeight, minTop, maxTop, rows, rowBounds);
+            }
+        }
+    }
+
+    /**
+     * @return If the view is drawn in its window.
+     */
+    private static boolean isDrawn(View view) {
+        if (!view.isAttachedToWindow() || !view.isShown()) {
+            return false;
+        }
+        View current = view;
+        while (current != null) {
+            if (current.getAlpha() <= 0.01f) {
+                return false;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View parentView ? parentView : null;
+        }
+        return true;
+    }
+
     private static int dp(Context context, float dp) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp,
                 context.getResources().getDisplayMetrics()));
@@ -251,6 +426,7 @@ public final class ShortsActionButtonsPatch {
         private final int maxActionButtonHeight;
         private final int minCellWidth;
         private final int labelessPitch;
+        private final int headerGap;
 
         /** Action buttons from top to bottom, found by the last scan. The last one is the sound button. */
         private List<WeakReference<View>> buttonRefs = new ArrayList<>();
@@ -283,16 +459,18 @@ public final class ShortsActionButtonsPatch {
             layout.setOrientation(LinearLayout.VERTICAL);
             layout.setGravity(Gravity.CENTER_HORIZONTAL);
             layout.setVisibility(View.GONE);
+            layout.setTag(OWN_VIEW_TAG);
+            headerGap = dp(context, HEADER_GAP_DP);
 
-            if (showDownloadButton()) {
-                layout.addView(createCell(context, ShortsDownloadButton.DOWNLOAD_ICON,
-                        str("morphe_download"),
-                        v -> download()));
-            }
             if (showClearScreenButton()) {
                 layout.addView(createCell(context, CLEAR_SCREEN_ICON,
                         str("morphe_shorts_clear_screen_button_label"),
                         v -> enterClearScreen()));
+            }
+            if (showDownloadButton()) {
+                layout.addView(createCell(context, ShortsDownloadButton.DOWNLOAD_ICON,
+                        str("morphe_download"),
+                        v -> download()));
             }
 
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -411,15 +589,50 @@ public final class ShortsActionButtonsPatch {
                 }
             }
 
-            // Above the topmost button.
-            final float x = centerX - layout.getWidth() / 2f;
-            final float y = top - layout.getHeight();
+            // Below the menu button of the header, or above the topmost button.
+            float x = centerX - layout.getWidth() / 2f;
+            float y = top - layout.getHeight();
+            float[] headerPosition = getHeaderPosition(overlay);
+            if (headerPosition != null) {
+                x = headerPosition[0];
+                y = headerPosition[1];
+            }
             if (layout.getX() != x) {
                 layout.setX(x);
             }
             if (layout.getY() != y) {
                 layout.setY(y);
             }
+        }
+
+        /**
+         * @return The position in the overlay below the menu button of the header and the rows below it,
+         *         or null if there is no menu button.
+         */
+        @Nullable
+        private float[] getHeaderPosition(ViewGroup overlay) {
+            View button = headerButtonRef.get();
+            if (button == null || !isDrawn(button)) {
+                return null;
+            }
+            int[] overlayLocation = new int[2];
+            overlay.getLocationInWindow(overlayLocation);
+            int[] location = new int[2];
+            button.getLocationInWindow(location);
+            final float centerX = location[0] + button.getWidth() / 2f;
+            int bottom = location[1] + button.getHeight();
+            for (WeakReference<View> ref : headerRowRefs) {
+                View row = ref.get();
+                if (row != null && isDrawn(row)) {
+                    row.getLocationInWindow(location);
+                    bottom = Math.max(bottom, location[1] + row.getHeight());
+                }
+            }
+            final float y = bottom + headerGap - overlayLocation[1];
+            if (y < 0) {
+                return null;
+            }
+            return new float[]{centerX - overlayLocation[0] - layout.getWidth() / 2f, y};
         }
 
         /**
