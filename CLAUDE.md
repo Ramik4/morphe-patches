@@ -115,6 +115,16 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   (`NavigationBar.getToolbarLayout`, yeni) ışığın üst kısmını gösteriyor. Debug log: "Page ambient colors".
 - Test APK yt-morphe run 46271166362 (#171); yerelde derlenmedi. Cihaz denemesi bekleniyor (Litho kartların opak
   arka planı ışığı örtebilir, üst çubuğun rengi iç görünümden geliyor olabilir: loga bakılacak).
+- Test #171: çalışıyor ama yetersiz. Log: kanal listesi 1260x2317, başlık (banner/avatar) listenin dışında, renk ilk
+  videodan geliyordu; kanal sekmeleri ve ana sayfa üst sekmeleri ayrı listeler, ışık yalnızca ilk listede; sekme şeridi
+  opak. İstekler: ekranın en az ortasına kadar, tek/birkaç baskın renkten "premium" yansıma.
+- **Commit `d83a055e4`:** ışık artık browse fragment'ın kök görünümünde (yeni kancalar `addBrowseFragmentHook`,
+  `addBrowseViewHook`: onCreateView dönüşü), tüm sekmeleri kapsıyor; içinde sayfa renginde opak (`ColorDrawable`/
+  `GradientDrawable`) arka planlar şeffaf yapılıyor (yerleşim değişince yeniden). Çizim pencere koordinatında, üstten
+  yüksekliğin %72'sine: dikey yumuşak düşüş + sol üst parlaklık + gerekirse sağ üstte ikinci renk. Akış sayfaları:
+  FEwhat_to_watch, FEsubscriptions, FEtrending, FEexplore. Kanal rengi araç çubuğunun altından genişliğin yarısı kadar
+  bölgeden, yalnızca ilk 5 sn. Debug log: "Page ambient colors cleared: N kept backgrounds: [...]" (temizlenmeyen
+  geniş arka planlar). Test APK yt-morphe run 46278228835 (#172).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
