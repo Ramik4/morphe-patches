@@ -147,6 +147,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Commit `11def3731`:** pencerede sağ üstteki en üst küçük tıklanabilir görünüm (üst %20, sağ kenara 40 dp, 24-80 dp)
   "⋯" sayılıyor; sütun onun altında, altındaki geniş satırlar (sekmeler, genişliğin %60'ı, ≤80 dp) görünürken onların
   altında. Bulunamazsa eski yer (Beğeni'nin üstü). Debug log: "Shorts header button: ... row: ...". Test APK run 46228570159 (#169).
+- **Kullanıcı onayladı (2026-11-29):** düğmeler doğru yerde; "Duraklama katmanı düğmelerini gizle" üst sekmeleri de gizliyor.
+  Temizlik (tanı logları çıktı, açıklamalar yeni yere göre), etiket gizleme varsayılan açık. İki ayrı PR (karar: varsayılan
+  değişikliği yeni yamayı bekletmesin): **`feat/shorts-action-buttons`** (`a8109a713`, tek commit) ve
+  **`fix/shorts-paused-overlay-default`** (`3a1cd00bc`, `morphe_hide_shorts_paused_overlay_buttons` varsayılan açık), ikisi de
+  upstream `dev` `80f568941` üzerinde. PR dalı test derlemesi #170 başlatıldı. Karşılaştırma bağlantıları verildi, PR'ları kullanıcı açacak.
+  Çalışma dalı `ccr-57f7d188-r8lymm` geçmiş olarak duruyor.
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
