@@ -135,6 +135,15 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   `p0` String oluyor. onCreateView kancası çalışıyor (CoordinatorLayout, fragment `muw` ana/Sen, `mts` kanal).
 - **Commit `823c270b6`:** `addBrowseFragmentHook` browse id okunmadan önceye (`browseIdInsertIndex - 2`) ekleniyor,
   `browseIdInsertIndex` bir artırılıyor. Test APK yt-morphe run 46283845659 (#174).
+- Test #174: renkler doğru. Sorunlar: kaydırırken renk ilk küçük resimde kalıyor (yalnızca durunca, yavaş değişiyor),
+  kaydırınca kategori şeridi siyah (log: `frosted_top_bar_backdrop` bulanıklığı listeyi bulanıklaştırıyor, ışığı değil),
+  ışık fazla güçlü, yatayda ışığın sonu keskin (köşe radyal gradyanı genişlikten büyük, `reach`'te kesiliyor),
+  "Sen" sekmesinde ana sayfa ışığı kısa süre görünüyor (sayfadan çıkarken eski browse id de yeniden veriliyor).
+- **Commit `ac5e757d9`:** yalnızca son browse id'si verilen fragment parlıyor (`currentFragmentRef`, değişince eski ışık
+  hemen kayboluyor); kaydırırken 250 ms'de bir örnekleme (önce yalnızca duruşta), geçiş 500 ms; koyu pikseller (v<0.28)
+  ve ışığa yakın pikseller (48) sayılmıyor (eski renkte takılmasın); `frosted_top_bar_backdrop` arka planı sarılıp ışık
+  SRC_ATOP ile üstüne; araç çubuğu sayfanın içindeyse ışık ikinci kez çizilmiyor; güç 0xD8→0xB8, köşe 0xA0→0x78;
+  radyal gradyanlar dikey ölçekle `reach` içinde bitiyor. Test APK yt-morphe run 46291526363 (#175).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
