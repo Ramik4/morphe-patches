@@ -125,6 +125,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   FEwhat_to_watch, FEsubscriptions, FEtrending, FEexplore. Kanal rengi araç çubuğunun altından genişliğin yarısı kadar
   bölgeden, yalnızca ilk 5 sn. Debug log: "Page ambient colors cleared: N kept backgrounds: [...]" (temizlenmeyen
   geniş arka planlar). Test APK yt-morphe run 46278228835 (#172).
+- Test #172: ışık hiç yok, logda hiç `PageAmbientColors` satırı yok (yeni kancalar ya da eşleştirme çalışmadı;
+  sebep bilinmiyor). Üst çubuktaki cam bulanıklık YouTube'un kendi davranışı (kaydırınca), kullanıcı memnun.
+  Kanal rengi örneği için kullanıcı "Sen" sekmesi ekran görüntüsü verdi (yeşil, sol üstten, ekranın ~%55'ine).
+- **Commit `e9159c1d0`:** her kancaya debug log ("Page ambient colors browse id:", "... view created:"); görünüm
+  bulunamazsa fragment'ın View alanlarından yansıma ile (en büyükler arasında en derindeki, kap değil), 200 ms
+  aralıkla 15 deneme. Test APK yt-morphe run 46280239820 (#173).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
