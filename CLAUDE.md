@@ -168,6 +168,13 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   (decor) yalnızca sayfanın dışında ışık; Litho: `AmbientLightMath.seeThroughColor` (izleme sayfasıyla aynı kural),
   ana iş parçacığı dışından gelenler bekletiliyor, debug log "Page ambient colors Litho fill:". Ayar açıklaması
   yenilendi. Test APK yt-morphe run 46306100899 (#177).
+- Test #177: Shorts rafı, kanal çubuğu, kanal araç çubuğu ve Hakkında onaylandı. Kanal durum çubuğu hâlâ siyah,
+  "Siz"e geçişte kesik duruyor (kullanıcı: kendi rengi olduğu için bırakılabilir). İstek: üstte toplam ~%80.
+- **Commit `7d647da80`:** üstte dikey 0xA8 + köşe 0x60 (~%80); alt çubukta Ana sayfa/Abonelikler dışında bir sekmeye
+  geçilince (`NavigationBar` dinleyicisi, `navigatingAway`) ışık browse id gelmeden kapanıyor; CoordinatorLayout/
+  CollapsingToolbarLayout/AppBarLayout'un arka plan dışındaki sayfa renginde ColorDrawable alanları (durum çubuğu
+  dolgusu) alfa 0. Debug log: "Page ambient colors status bar:", "Page ambient colors scrims of". Test APK run
+  46309874700 (#178).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
