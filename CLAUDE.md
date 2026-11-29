@@ -102,6 +102,20 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
+### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
+
+- **İstek:** "Sen" sekmesindeki avatar renk gradyanı gibi; ana sayfada görünen küçük resimlerden, kanal sayfasında
+  banner/avatardan renkler sayfanın üstünden yayılsın.
+- **Commit `3513f6478`** (dal `claude/fervent-bohr-h6pyfy`, upstream `dev` `9586ffd37` / v2.5.0-dev.5 üzerinde):
+  `ambientlight/PageAmbientColors`, Ambient mode yamasında yeni ayarlar `morphe_ambient_home_page`,
+  `morphe_ambient_channel_page` (Android 8+, varsayılan kapalı). `addBrowseIdHook` ile sayfa türü; pencereyi dolduran
+  en büyük görünür RecyclerView sayfa listesi sayılıyor, arka planı orijinali + iki radyal gradyan çizen drawable'la
+  sarılıyor. Renkler `PixelCopy` (pencere, 48 px genişlik) ile, bizim ışığa benzeyen pikseller hariç, ton histogramından.
+  Ana sayfa sabit, kaydırma durunca (450 ms) renk değiştiriyor; kanal ışığı içerikle kayıyor. Üst çubuk
+  (`NavigationBar.getToolbarLayout`, yeni) ışığın üst kısmını gösteriyor. Debug log: "Page ambient colors".
+- Test APK yt-morphe run 46271166362 (#171); yerelde derlenmedi. Cihaz denemesi bekleniyor (Litho kartların opak
+  arka planı ışığı örtebilir, üst çubuğun rengi iç görünümden geliyor olabilir: loga bakılacak).
+
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
 - **İstek:** Shorts menüsündeki "Temiz ekran" ve İndir, sağdaki eylem düğmelerinin üstünde düğme olsun.
