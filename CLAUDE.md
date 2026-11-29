@@ -141,6 +141,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   bizim hücreler de 50 dp. Test APK run 46206182986 (#167).
 - #167 derlenmedi (iki denemede de): `Column.labelessPitch` alanı bildirilmemişti. Commit `b9533614f` alanı ekliyor.
   Test APK run 46206915769 (#168).
+- Test #168: çalışıyor. İstek: düğmeler sağ üstte "⋯" menüsünün altında, sıra Temiz, İndir; duraklatınca çıkan üst sekmeleri
+  (Abonelikler, Canlı, Trendler) gizleme seçeneği. Sekmeler sunucudan geliyor (APK'da yok); mevcut "Duraklama katmanı
+  düğmelerini gizle" (`shorts_paused_state`, `lens_paused_state`) muhtemelen kapsıyor, kullanıcı deneyecek, yeni ayar eklenmedi.
+- **Commit `11def3731`:** pencerede sağ üstteki en üst küçük tıklanabilir görünüm (üst %20, sağ kenara 40 dp, 24-80 dp)
+  "⋯" sayılıyor; sütun onun altında, altındaki geniş satırlar (sekmeler, genişliğin %60'ı, ≤80 dp) görünürken onların
+  altında. Bulunamazsa eski yer (Beğeni'nin üstü). Debug log: "Shorts header button: ... row: ...". Test APK run 46228570159 (#169).
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
