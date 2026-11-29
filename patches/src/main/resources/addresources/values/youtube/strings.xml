@@ -1551,13 +1551,13 @@ Automotive layout
 
     <!-- layout.shortsactionbuttons.shortsActionButtonsPatch -->
     <string name="morphe_shorts_clear_screen_button_title">Show clear screen button</string>
-    <string name="morphe_shorts_clear_screen_button_summary">Adds the clear screen of the Shorts player menu to the action buttons of the Shorts player</string>
+    <string name="morphe_shorts_clear_screen_button_summary">Shows a button below the menu button of the Shorts player that hides everything over the Short, the same as Clear screen in the menu</string>
     <string name="morphe_shorts_clear_screen_button_label">Clear</string>
     <string name="morphe_shorts_hide_action_button_labels_title">Hide action button labels</string>
-    <string name="morphe_shorts_hide_action_button_labels_summary_on">Labels of the Shorts action buttons are hidden, other than the like and comment counts</string>
+    <string name="morphe_shorts_hide_action_button_labels_summary_on">Labels of the Shorts action buttons are hidden, like and comment counts are shown</string>
     <string name="morphe_shorts_hide_action_button_labels_summary_off">Labels of the Shorts action buttons are shown</string>
     <string name="morphe_shorts_download_action_button_title">Show download button</string>
-    <string name="morphe_shorts_download_action_button_summary">Adds a download button to the action buttons of the Shorts player</string>
+    <string name="morphe_shorts_download_action_button_summary">Shows a download button below the menu button of the Shorts player</string>
 
     <!-- layout.playbackinfeeds.playbackInFeedsPatch -->
     <string name="morphe_playback_in_feeds_title">Playback in feeds</string>

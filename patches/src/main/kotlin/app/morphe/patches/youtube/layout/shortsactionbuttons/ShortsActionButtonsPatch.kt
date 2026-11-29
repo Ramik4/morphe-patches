@@ -32,8 +32,8 @@ private const val EXTENSION_CLASS = "Lapp/morphe/extension/youtube/patches/Short
 @Suppress("unused")
 val shortsActionButtonsPatch = patch(
     name = "Shorts action buttons",
-    description = "Adds options to show the clear screen of the Shorts player menu and a download button " +
-        "with the action buttons of the Shorts player, and to hide the labels of the action buttons.",
+    description = "Adds clear screen and download buttons to the Shorts player, " +
+        "and an option to hide the labels of the Shorts action buttons.",
 ) {
     dependsOn(
         sharedExtensionPatch,

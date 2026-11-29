@@ -39,8 +39,7 @@ import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.videoplayer.ShortsDownloadButton;
 
 /**
- * Adds buttons to the action buttons on the right side of the Shorts player:
- * the clear screen of the Shorts player menu, and a download button.
+ * Adds buttons to the Shorts player: the clear screen of the Shorts player menu, and a download button.
  * <p>
  * The buttons are views on top of the overlay of the Short, placed below the menu button at the top right
  * of the Shorts header, or above the topmost action button if the header has no menu button.
@@ -90,7 +89,6 @@ public final class ShortsActionButtonsPatch {
     private static WeakReference<View> headerButtonRef = new WeakReference<>(null);
     /** Rows right below the header, which the buttons are placed below while they are shown. */
     private static List<WeakReference<View>> headerRowRefs = new ArrayList<>();
-    private static String loggedHeader = "";
 
     /** The Shorts fragment that started playback last, which the clear screen is turned on for. */
     private static WeakReference<Object> reelWatchFragmentRef = new WeakReference<>(null);
@@ -146,7 +144,7 @@ public final class ShortsActionButtonsPatch {
             }
             String label = text.toString();
             if (hiddenLabels.put(label, Boolean.TRUE) == null) {
-                Logger.printDebug(() -> "Hiding Shorts action button label: " + label + " path: " + path);
+                Logger.printDebug(() -> "Hiding Shorts action button label: " + label);
             }
             return "";
         } catch (Exception ex) {
@@ -261,53 +259,17 @@ public final class ShortsActionButtonsPatch {
         headerButtonRef = new WeakReference<>(button[0]);
 
         List<View> rows = new ArrayList<>();
-        List<int[]> rowBounds = new ArrayList<>();
         if (button[0] != null && window instanceof ViewGroup group) {
             final int buttonBottom = buttonBounds[1] + buttonBounds[3];
             findHeaderRows(group, 0, 0, Math.round(width * MIN_HEADER_ROW_WIDTH_FRACTION),
                     dp(context, MAX_HEADER_ROW_HEIGHT_DP), buttonBottom - dp(context, 8),
-                    buttonBottom + dp(context, MAX_HEADER_ROW_GAP_DP), rows, rowBounds);
+                    buttonBottom + dp(context, MAX_HEADER_ROW_GAP_DP), rows);
         }
         List<WeakReference<View>> refs = new ArrayList<>(rows.size());
         for (View row : rows) {
             refs.add(new WeakReference<>(row));
         }
         headerRowRefs = refs;
-
-        {
-            // Logged when the header changes.
-            StringBuilder builder = new StringBuilder();
-            if (button[0] == null) {
-                builder.append("none");
-            } else {
-                appendView(builder, button[0], buttonBounds);
-                for (int i = 0; i < rows.size(); i++) {
-                    builder.append(" row: ");
-                    appendView(builder, rows.get(i), rowBounds.get(i));
-                }
-            }
-            String header = builder.toString();
-            if (!header.equals(loggedHeader)) {
-                loggedHeader = header;
-                Logger.printDebug(() -> "Shorts header button: " + header);
-            }
-        }
-    }
-
-    private static void appendView(StringBuilder builder, View view, int[] bounds) {
-        builder.append(view.getClass().getName());
-        if (view.getId() != View.NO_ID) {
-            try {
-                builder.append(" #").append(view.getResources().getResourceEntryName(view.getId()));
-            } catch (Exception ignored) {
-            }
-        }
-        CharSequence description = view.getContentDescription();
-        if (Utils.isNotEmpty(description)) {
-            builder.append(" '").append(description).append("'");
-        }
-        builder.append(" ").append(bounds[0]).append(",").append(bounds[1])
-                .append(" ").append(bounds[2]).append("x").append(bounds[3]);
     }
 
     private static void findHeaderButton(ViewGroup group, int offsetX, int offsetY, int width, int height,
@@ -350,7 +312,7 @@ public final class ShortsActionButtonsPatch {
     }
 
     private static void findHeaderRows(ViewGroup group, int offsetX, int offsetY, int minWidth, int maxHeight,
-                                       int minTop, int maxTop, List<View> rows, List<int[]> rowBounds) {
+                                       int minTop, int maxTop, List<View> rows) {
         for (int i = 0, count = group.getChildCount(); i < count; i++) {
             View child = group.getChildAt(i);
             if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0.01f
@@ -366,12 +328,11 @@ public final class ShortsActionButtonsPatch {
             }
             if (top >= minTop && childWidth >= minWidth && childHeight > 0 && childHeight <= maxHeight) {
                 rows.add(child);
-                rowBounds.add(new int[]{left, top, childWidth, childHeight});
                 continue;
             }
             if (child instanceof ViewGroup childGroup) {
                 findHeaderRows(childGroup, left - child.getScrollX(), top - child.getScrollY(),
-                        minWidth, maxHeight, minTop, maxTop, rows, rowBounds);
+                        minWidth, maxHeight, minTop, maxTop, rows);
             }
         }
     }
@@ -443,7 +404,6 @@ public final class ShortsActionButtonsPatch {
         private float centerX;
         /** Translations of the moved cells before they were moved, and the translations they were given. */
         private final Map<View, float[]> shifts = new WeakHashMap<>();
-        private int loggedButtonCount = -1;
 
         Column(ViewGroup overlay) {
             Context context = overlay.getContext();
@@ -550,7 +510,6 @@ public final class ShortsActionButtonsPatch {
                 }
                 buttonRefs = refs;
                 findCells(overlay, buttons);
-                logButtons(overlay, buttons);
             }
 
             final int count = buttons.size();
@@ -752,25 +711,6 @@ public final class ShortsActionButtonsPatch {
                 }
             }
             shifts.clear();
-        }
-
-        private void logButtons(ViewGroup overlay, List<View> buttons) {
-            final int count = buttons.size();
-            if (count == loggedButtonCount) {
-                return;
-            }
-            loggedButtonCount = count;
-            Logger.printDebug(() -> {
-                StringBuilder builder = new StringBuilder("Shorts action buttons: ").append(count)
-                        .append(" overlay: ").append(overlay.getWidth()).append("x").append(overlay.getHeight());
-                for (View button : buttons) {
-                    int[] position = getPositionInOverlay(overlay, button);
-                    builder.append(" [").append(button.getContentDescription())
-                            .append(" ").append(position[0]).append(",").append(position[1])
-                            .append(" ").append(button.getWidth()).append("x").append(button.getHeight()).append("]");
-                }
-                return builder.toString();
-            });
         }
 
         /**
