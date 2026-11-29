@@ -114,16 +114,17 @@ fun addBrowseIdHook(descriptor: String) {
 }
 
 /**
- * Calls the extension method with the browse fragment just before the hooks of [addBrowseIdHook].
- * Call it after [addBrowseIdHook] of the same extension class, so that it runs first.
+ * Calls the extension method with the browse fragment before the hooks of [addBrowseIdHook].
  *
  * @param descriptor Static extension method with a single Object parameter.
  */
 fun addBrowseFragmentHook(descriptor: String) {
+    // The browse id register can be the register of p0, so this goes before the browse id is read.
     browseIdMethodRef.get()!!.addInstruction(
-        browseIdInsertIndex,
+        browseIdInsertIndex - 2,
         "invoke-static/range { p0 .. p0 }, $descriptor"
     )
+    browseIdInsertIndex++
 }
 
 /**
