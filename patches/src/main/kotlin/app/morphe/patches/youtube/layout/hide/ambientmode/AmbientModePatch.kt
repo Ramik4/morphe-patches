@@ -32,7 +32,9 @@ import app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPrefer
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
 import app.morphe.patches.youtube.layout.sponsorblock.ControlsOverlayFingerprint
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
+import app.morphe.patches.youtube.misc.navigation.addBrowseFragmentHook
 import app.morphe.patches.youtube.misc.navigation.addBrowseIdHook
+import app.morphe.patches.youtube.misc.navigation.addBrowseViewHook
 import app.morphe.patches.youtube.misc.navigation.addSearchResultsHook
 import app.morphe.patches.youtube.misc.navigation.browseIdHookPatch
 import app.morphe.patches.youtube.misc.navigation.navigationBarHookPatch
@@ -199,6 +201,11 @@ val ambientModePatch = patch(
         // Ambient colors of the home page and of channel pages.
         //
         addBrowseIdHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->setBrowseId(Ljava/lang/String;)V")
+        addBrowseFragmentHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->setBrowseFragment(Ljava/lang/Object;)V")
+        addBrowseViewHook(
+            "$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->setCreatingFragment(Ljava/lang/Object;)V",
+            "$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->onBrowseViewCreated(Landroid/view/View;)V"
+        )
         addSearchResultsHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->clearBrowseId()V")
 
         //
