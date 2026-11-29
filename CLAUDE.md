@@ -139,6 +139,8 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Commit `1f97f9679`:** sütun en üstteki düğmenin üstünde (İndir, Temiz, Beğeni, ...). Etiketsiz modda düğmelerin kap
   altındaki çocukları Ses düğmesine doğru aşağı (kırpılmayan yön) `translationY` ile eşit aralıkla (50 dp) sıkışıyor,
   bizim hücreler de 50 dp. Test APK run 46206182986 (#167).
+- #167 derlenmedi (iki denemede de): `Column.labelessPitch` alanı bildirilmemişti. Commit `b9533614f` alanı ekliyor.
+  Test APK run 46206915769 (#168).
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
