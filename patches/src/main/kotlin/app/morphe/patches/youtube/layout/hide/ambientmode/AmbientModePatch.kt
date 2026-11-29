@@ -32,6 +32,10 @@ import app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPrefer
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
 import app.morphe.patches.youtube.layout.sponsorblock.ControlsOverlayFingerprint
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
+import app.morphe.patches.youtube.misc.navigation.addBrowseIdHook
+import app.morphe.patches.youtube.misc.navigation.addSearchResultsHook
+import app.morphe.patches.youtube.misc.navigation.browseIdHookPatch
+import app.morphe.patches.youtube.misc.navigation.navigationBarHookPatch
 import app.morphe.patches.youtube.misc.playservice.is_21_02_or_greater
 import app.morphe.patches.youtube.misc.playservice.is_21_03_or_greater
 import app.morphe.patches.youtube.misc.playservice.is_21_12_or_greater
@@ -66,6 +70,9 @@ private const val EXTENSION_CLASS =
 private const val EXTENSION_ENHANCED_AMBIENT_MODE_CLASS =
     "Lapp/morphe/extension/youtube/ambientlight/AmbientLightController;"
 
+private const val EXTENSION_PAGE_AMBIENT_COLORS_CLASS =
+    "Lapp/morphe/extension/youtube/ambientlight/PageAmbientColors;"
+
 /**
  * `disableAmbientMode(true)` returns true if ambient mode is not disabled in the Morphe settings.
  */
@@ -90,7 +97,7 @@ private const val DEFAULT_CINEMATIC_CONTAINER_RENDERER =
 
 val ambientModePatch = patch(
     name = "Ambient mode",
-    description = "Adds Enhanced Ambient mode and options to force Ambient mode on, bypass its power saving restrictions, and disable it entirely or in fullscreen.",
+    description = "Adds Enhanced Ambient mode, ambient colors for the home page and channel pages, and options to force Ambient mode on, bypass its power saving restrictions, and disable it entirely or in fullscreen.",
 ) {
     dependsOn(
         settingsPatch,
@@ -99,6 +106,8 @@ val ambientModePatch = patch(
         fixProtoLibraryPatch,
         playerTypeHookPatch,
         videoInformationPatch,
+        browseIdHookPatch,
+        navigationBarHookPatch,
         lithoColorHookPatch { is_21_30_or_greater },
     )
 
@@ -133,6 +142,8 @@ val ambientModePatch = patch(
                         tag = "app.morphe.extension.shared.settings.preference.SeekBarPreference",
                         selectable = true
                     ),
+                    SwitchPreference("morphe_ambient_home_page", summary = true),
+                    SwitchPreference("morphe_ambient_channel_page", summary = true),
                     SwitchPreference("morphe_bypass_ambient_mode_restrictions", summary = true),
                     SwitchPreference("morphe_disable_ambient_mode"),
                     SwitchPreference("morphe_disable_fullscreen_ambient_mode"),
@@ -183,6 +194,12 @@ val ambientModePatch = patch(
                 )
             }
         }
+
+        //
+        // Ambient colors of the home page and of channel pages.
+        //
+        addBrowseIdHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->setBrowseId(Ljava/lang/String;)V")
+        addSearchResultsHook("$EXTENSION_PAGE_AMBIENT_COLORS_CLASS->clearBrowseId()V")
 
         //
         // Bypass ambient mode restrictions.
