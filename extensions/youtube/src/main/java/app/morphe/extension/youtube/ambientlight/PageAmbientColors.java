@@ -175,7 +175,9 @@ public final class PageAmbientColors {
                 Drawable background = decor.getBackground();
                 if (!(background instanceof Overlay)) {
                     // Without a background the window is filled with the page color.
-                    decor.setBackground(new ToolbarLight(decor, background, background == null));
+                    ToolbarLight light = new ToolbarLight(decor, background, background == null);
+                    light.outsidePage = true;
+                    decor.setBackground(light);
                 }
             } else if (savedStatusBarColor != null) {
                 if (color == Color.TRANSPARENT) window.setStatusBarColor(savedStatusBarColor);
@@ -1364,6 +1366,17 @@ public final class PageAmbientColors {
      */
     private static void drawOverlay(Canvas canvas, @Nullable View view, @Nullable Drawable original, Rect bounds,
                                     boolean opaque) {
+        drawOverlay(canvas, view, original, bounds, opaque, false);
+    }
+
+    private static final int[] pageLocation = new int[2];
+
+    /**
+     * @param outsidePage Only around the page, which draws the glow itself, as the window
+     *                    background under the status bar.
+     */
+    private static void drawOverlay(Canvas canvas, @Nullable View view, @Nullable Drawable original, Rect bounds,
+                                    boolean opaque, boolean outsidePage) {
         if (original != null) {
             original.setBounds(bounds);
         }
@@ -1373,6 +1386,18 @@ public final class PageAmbientColors {
             return;
         }
         view.getLocationInWindow(overlayLocation);
+        if (outsidePage) {
+            View root = light.rootRef.get();
+            if (root == null) return;
+            root.getLocationInWindow(pageLocation);
+            final int left = pageLocation[0] - overlayLocation[0];
+            final int top = pageLocation[1] - overlayLocation[1];
+            canvas.save();
+            canvas.clipOutRect(left, top, left + root.getWidth(), top + root.getHeight());
+            drawOverlay(canvas, view, original, bounds, opaque, false);
+            canvas.restore();
+            return;
+        }
         if (opaque) {
             canvas.save();
             canvas.clipRect(bounds);
@@ -1521,6 +1546,7 @@ public final class PageAmbientColors {
         @Nullable
         final Drawable original;
         final boolean opaque;
+        boolean outsidePage;
 
         ToolbarLight(View view, @Nullable Drawable background) {
             this(view, background, false);
@@ -1548,7 +1574,7 @@ public final class PageAmbientColors {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            drawOverlay(canvas, viewRef.get(), original, getBounds(), opaque);
+            drawOverlay(canvas, viewRef.get(), original, getBounds(), opaque, outsidePage);
         }
 
         @Override
