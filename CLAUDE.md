@@ -131,6 +131,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Commit `e9159c1d0`:** her kancaya debug log ("Page ambient colors browse id:", "... view created:"); görünüm
   bulunamazsa fragment'ın View alanlarından yansıma ile (en büyükler arasında en derindeki, kap değil), 200 ms
   aralıkla 15 deneme. Test APK yt-morphe run 46280239820 (#173).
+- Test #173 logu: "browse id: ... fragment: String" — setter'daki `findFreeRegister` yazmacı `p0` ile çakışıyor,
+  `p0` String oluyor. onCreateView kancası çalışıyor (CoordinatorLayout, fragment `muw` ana/Sen, `mts` kanal).
+- **Commit `823c270b6`:** `addBrowseFragmentHook` browse id okunmadan önceye (`browseIdInsertIndex - 2`) ekleniyor,
+  `browseIdInsertIndex` bir artırılıyor. Test APK yt-morphe run 46283845659 (#174).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
