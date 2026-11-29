@@ -151,6 +151,53 @@ public final class PageAmbientColors {
         return toolbarId;
     }
 
+    private static boolean loggedStatusBar;
+    private static final Map<View, Boolean> scrimsChecked = new WeakHashMap<>();
+
+    /**
+     * A CoordinatorLayout, a CollapsingToolbarLayout or an AppBarLayout can draw the status bar
+     * area with a color of its own, which is not their background. That color is hidden when it
+     * is the page color.
+     */
+    private static void hideStatusBarScrims(View view) {
+        if (scrimsChecked.containsKey(view)) return;
+        boolean candidate = false;
+        for (Class<?> type = view.getClass(); type != null && type != ViewGroup.class; type = type.getSuperclass()) {
+            String name = type.getSimpleName();
+            if (name.contains("CoordinatorLayout") || name.contains("CollapsingToolbarLayout")
+                    || name.contains("AppBarLayout")) {
+                candidate = true;
+                break;
+            }
+        }
+        scrimsChecked.put(view, Boolean.TRUE);
+        if (!candidate) return;
+        final int pageColor = ThemeUtils.getAppBackgroundColor();
+        List<String> found = new ArrayList<>();
+        try {
+            for (Class<?> type = view.getClass(); type != null && type != ViewGroup.class; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    if (Modifier.isStatic(field.getModifiers()) || !Drawable.class.isAssignableFrom(field.getType())) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    if (!(field.get(view) instanceof ColorDrawable color) || color == view.getBackground()) continue;
+                    found.add(field.getName() + "=" + Integer.toHexString(color.getColor()));
+                    if (Color.alpha(color.getColor()) == 255 && distance(color.getColor(), pageColor) <= 12) {
+                        color.setAlpha(0);
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            Logger.printDebug(() -> "Page ambient colors: scrim fields not readable", ex);
+        }
+        if (!found.isEmpty()) {
+            Logger.printDebug(() -> "Page ambient colors scrims of " + view.getClass().getSimpleName()
+                    + "/" + PageLight.idName(view) + ": " + found);
+        }
+        view.invalidate();
+    }
+
     /** The status bar color the app had, while it is transparent over the glow. */
     @Nullable
     private static Integer savedStatusBarColor;
@@ -178,6 +225,11 @@ public final class PageAmbientColors {
                     ToolbarLight light = new ToolbarLight(decor, background, background == null);
                     light.outsidePage = true;
                     decor.setBackground(light);
+                }
+                if (!loggedStatusBar) {
+                    loggedStatusBar = true;
+                    Logger.printDebug(() -> "Page ambient colors status bar: " + Integer.toHexString(color)
+                            + " decor background: " + background);
                 }
             } else if (savedStatusBarColor != null) {
                 if (color == Color.TRANSPARENT) window.setStatusBarColor(savedStatusBarColor);
@@ -223,7 +275,26 @@ public final class PageAmbientColors {
     }
 
     private static boolean isCurrent(@Nullable Object fragment) {
-        return fragment != null && fragment == currentFragmentRef.get();
+        return !navigatingAway && fragment != null && fragment == currentFragmentRef.get();
+    }
+
+    /**
+     * A tab of the navigation bar that is not a feed was selected, and its page is not given yet.
+     * The page left stops glowing at once, as the You tab shows a glow of its own.
+     */
+    private static boolean navigatingAway;
+
+    static {
+        NavigationBar.addOnNavigationButtonChangedListener(button -> Utils.runOnMainThread(() -> {
+            final boolean away = button != NavigationBar.NavigationButton.HOME
+                    && button != NavigationBar.NavigationButton.SUBSCRIPTIONS;
+            if (away == navigatingAway) return;
+            navigatingAway = away;
+            for (PageLight light : lights.values()) {
+                light.onCurrentChanged();
+            }
+            invalidateToolbar();
+        }));
     }
 
     private static boolean isAvailable() {
@@ -261,6 +332,8 @@ public final class PageAmbientColors {
             Utils.runOnMainThread(() -> {
                 Object previous = currentFragmentRef.get();
                 currentFragmentRef = new WeakReference<>(fragment);
+                // The page left is given its browse id again before the new page, and stays dark.
+                if (previous != fragment) navigatingAway = false;
                 fragmentPages.put(fragment, page);
                 if (previous != fragment) {
                     // The page left stops glowing at once, and does not show over the new one.
@@ -859,6 +932,7 @@ public final class PageAmbientColors {
                 wrapBackground(view, pageColor, minWidth, kept, wrapped);
             }
             if (view.getVisibility() != View.VISIBLE) return;
+            if (view instanceof ViewGroup && depth < 6) hideStatusBarScrims(view);
             if (view != root && page == Page.CHANNEL && isTopToolbar(view, root, minWidth)) {
                 makeOpaqueToolbar(view, wrapped);
             } else if (view != root && !isOverlayId(id)) {
@@ -1027,7 +1101,8 @@ public final class PageAmbientColors {
                 shaderWidth = width;
                 shaderHeight = height;
                 shaderDark = dark;
-                final int strength = dark ? 0xB8 : 0xA8;
+                // With the light of the corner, about 80% at the top.
+                final int strength = dark ? 0xA8 : 0x9A;
                 // An eased fall off, so that the glow has no visible end.
                 // A long and soft fall off over most of the screen, with the same strength at the top.
                 verticalPaint.setShader(new LinearGradient(0, 0, 0, reach,
@@ -1043,7 +1118,7 @@ public final class PageAmbientColors {
                 float cornerX = width * 0.08f;
                 float cornerRadius = Math.max(width * 0.9f, reach * 0.7f);
                 RadialGradient corner = new RadialGradient(cornerX, 0, cornerRadius,
-                        new int[]{withAlpha(bright, 0x78), withAlpha(bright, 0x2C), withAlpha(bright, 0)},
+                        new int[]{withAlpha(bright, 0x60), withAlpha(bright, 0x24), withAlpha(bright, 0)},
                         new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
                 corner.setLocalMatrix(verticalScale(cornerX, 0, Math.min(1f, reach * 0.85f / cornerRadius)));
                 cornerPaint.setShader(corner);
