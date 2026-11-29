@@ -153,6 +153,8 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   **`fix/shorts-paused-overlay-default`** (`3a1cd00bc`, `morphe_hide_shorts_paused_overlay_buttons` varsayılan açık), ikisi de
   upstream `dev` `80f568941` üzerinde. PR dalı test derlemesi #170 başlatıldı. Karşılaştırma bağlantıları verildi, PR'ları kullanıcı açacak.
   Çalışma dalı `ccr-57f7d188-r8lymm` geçmiş olarak duruyor.
+- **Kullanıcı kararı (2026-11-29): tek PR.** Varsayılan değişikliği `feat/shorts-action-buttons`'a ikinci commit olarak
+  eklendi (`22844e1f8`, force-push yok), açıklamada bir paragrafla belirtildi. `fix/shorts-paused-overlay-default` gereksiz.
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
