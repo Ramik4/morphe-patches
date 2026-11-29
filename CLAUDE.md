@@ -133,6 +133,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   sınır içinde kalıyor, dokunma çalışıyor), Ses düğmesinin ebeveyn altındaki çocuğu `translationY` ile geri iniyor;
   her taramada (250 ms) önce geri alınıp ölçülüyor. Dar ebeveyn yoksa sütun en üstteki düğmenin üstüne. Ayarlar
   `addShortsPlayerPreferences`. Debug log: "Shorts action buttons container:". Test APK run 46204087604 (#166).
+- Test #166: hâlâ kesik. Log: kap `ComponentHost` 224x1274 y=1169, ebeveyni Litho görünümü `hfg` 1260x1274 da
+  y=1169'dan başlıyor, yani yukarı taşan her şeyi o kırpıyor (kanal adı/başlık da onda; oynatmak riskli). Kullanıcının
+  önerisiyle düğmeler Beğeni'nin üstünde. Ayarlar Shorts oynatıcı ekranında (onaylandı).
+- **Commit `1f97f9679`:** sütun en üstteki düğmenin üstünde (İndir, Temiz, Beğeni, ...). Etiketsiz modda düğmelerin kap
+  altındaki çocukları Ses düğmesine doğru aşağı (kırpılmayan yön) `translationY` ile eşit aralıkla (50 dp) sıkışıyor,
+  bizim hücreler de 50 dp. Test APK run 46206182986 (#167).
 
 ### 2026-11-25: Glass menus pil tasarrufu, açılış geçişi, bildirimler menüsü
 
