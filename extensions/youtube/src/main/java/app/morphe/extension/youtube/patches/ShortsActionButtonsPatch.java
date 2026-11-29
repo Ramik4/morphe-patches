@@ -250,6 +250,7 @@ public final class ShortsActionButtonsPatch {
         private final int minActionButtonHeight;
         private final int maxActionButtonHeight;
         private final int minCellWidth;
+        private final int labelessPitch;
 
         /** Action buttons from top to bottom, found by the last scan. The last one is the sound button. */
         private List<WeakReference<View>> buttonRefs = new ArrayList<>();
