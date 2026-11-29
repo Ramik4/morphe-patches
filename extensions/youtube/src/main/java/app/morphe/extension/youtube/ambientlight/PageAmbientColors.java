@@ -38,6 +38,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -135,11 +137,13 @@ public final class PageAmbientColors {
         try {
             Object fragment = browseFragmentRef.get();
             browseFragmentRef = new WeakReference<>(null);
-            if (fragment == null) return;
             Page page = pageOf(browseId);
+            Logger.printDebug(() -> "Page ambient colors browse id: " + browseId + " " + page
+                    + " fragment: " + (fragment == null ? null : fragment.getClass().getSimpleName()));
+            if (fragment == null) return;
             Utils.runOnMainThread(() -> {
                 fragmentPages.put(fragment, page);
-                apply(fragment);
+                applyWhenShown(fragment, 0);
                 invalidateToolbarSoon();
             });
         } catch (Exception ex) {
@@ -170,19 +174,90 @@ public final class PageAmbientColors {
         try {
             Object fragment = creatingFragmentRef.get();
             creatingFragmentRef = new WeakReference<>(null);
+            Logger.printDebug(() -> "Page ambient colors view created: "
+                    + (view == null ? null : view.getClass().getSimpleName())
+                    + " fragment: " + (fragment == null ? null : fragment.getClass().getSimpleName()));
             if (fragment == null || view == null) return;
             fragmentViews.put(fragment, new WeakReference<>(view));
-            Utils.runOnMainThread(() -> apply(fragment));
+            Utils.runOnMainThread(() -> applyWhenShown(fragment, 0));
         } catch (Exception ex) {
             Logger.printException(() -> "onBrowseViewCreated failure", ex);
         }
     }
 
+    /** Looks for the view of the page this often, until it is in the window. */
+    private static final long VIEW_RETRY_MS = 200;
+    private static final int MAX_VIEW_RETRIES = 15;
+
+    private static void applyWhenShown(Object fragment, int tries) {
+        Page page = fragmentPages.get(fragment);
+        if (page == null) return;
+        if (page != Page.NONE && page.isEnabled() && viewOf(fragment) == null) {
+            if (tries < MAX_VIEW_RETRIES) {
+                handler.postDelayed(() -> applyWhenShown(fragment, tries + 1), VIEW_RETRY_MS);
+            } else {
+                Logger.printDebug(() -> "Page ambient colors: no view for " + page);
+            }
+            return;
+        }
+        apply(fragment);
+    }
+
+    /**
+     * @return The view of the fragment. The view it returned when created, or else the largest
+     *         view in the window that a field of the fragment holds.
+     */
+    @Nullable
+    private static View viewOf(Object fragment) {
+        WeakReference<View> viewRef = fragmentViews.get(fragment);
+        View view = viewRef == null ? null : viewRef.get();
+        if (view != null) return view;
+
+        // The fragment also holds the container of all pages, which is as large as its own view.
+        // Its own view is the deepest of the largest ones.
+        List<View> candidates = new ArrayList<>();
+        long maxArea = 0;
+        try {
+            for (Class<?> type = fragment.getClass(); type != null && type != Object.class;
+                 type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    if (Modifier.isStatic(field.getModifiers()) || !View.class.isAssignableFrom(field.getType())) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    if (field.get(fragment) instanceof View candidate && candidate.isAttachedToWindow()) {
+                        candidates.add(candidate);
+                        maxArea = Math.max(maxArea, (long) candidate.getWidth() * candidate.getHeight());
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            Logger.printDebug(() -> "Page ambient colors: fragment fields not readable", ex);
+        }
+        View best = null;
+        int bestDepth = -1;
+        for (View candidate : candidates) {
+            if ((long) candidate.getWidth() * candidate.getHeight() < maxArea * 0.8f) continue;
+            int depth = 0;
+            for (View parent = parentOf(candidate); parent != null; parent = parentOf(parent)) depth++;
+            if (depth > bestDepth) {
+                bestDepth = depth;
+                best = candidate;
+            }
+        }
+        if (best != null && maxArea > 0) {
+            final View found = best;
+            Logger.printDebug(() -> "Page ambient colors: view from fragment field: "
+                    + found.getClass().getSimpleName() + " " + found.getWidth() + "x" + found.getHeight());
+            fragmentViews.put(fragment, new WeakReference<>(best));
+        }
+        return best;
+    }
+
     private static void apply(Object fragment) {
         try {
             Page page = fragmentPages.get(fragment);
-            WeakReference<View> viewRef = fragmentViews.get(fragment);
-            View view = viewRef == null ? null : viewRef.get();
+            View view = viewOf(fragment);
             if (page == null || view == null) return;
 
             PageLight light = lights.get(view);
