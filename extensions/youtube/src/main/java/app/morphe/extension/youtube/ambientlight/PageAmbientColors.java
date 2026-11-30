@@ -244,6 +244,10 @@ public final class PageAmbientColors {
         }
     }
 
+    static String idNameOf(View view) {
+        return PageLight.idName(view);
+    }
+
     /** Backgrounds above the page, as under the status bar, that show the glow around the page. */
     private static final Map<View, Boolean> aroundViews = new WeakHashMap<>();
     private static WeakReference<View> loggedBandRef = new WeakReference<>(null);
@@ -260,10 +264,30 @@ public final class PageAmbientColors {
      * The views above the top of the page, as a container that fills the status bar with the page
      * color, show the glow there over their background.
      */
+    private static int statusBarViewId = -1;
+
     private static void glowAroundPage(View root) {
         root.getLocationInWindow(bandLocation);
         final int pageTop = bandLocation[1];
         View window = root.getRootView();
+        // The app darkens the status bar with a view over everything, which is not drawn while a
+        // page glows: the glow of the page, or of the views around it, shows there.
+        if (statusBarViewId == -1) {
+            statusBarViewId = ResourceUtils.getIdentifier(ResourceType.ID, "global_status_bar_view");
+        }
+        View statusBar = statusBarViewId == 0 ? null : window.findViewById(statusBarViewId);
+        if (statusBar != null) {
+            Drawable background = statusBar.getBackground();
+            if (background instanceof ColorLight light && !light.hiddenWhenLit) {
+                background = light.original();
+            }
+            if (background instanceof ColorDrawable color && !(background instanceof ColorLight)) {
+                ColorLight light = new ColorLight(statusBar, color, false);
+                light.hiddenWhenLit = true;
+                statusBar.setBackground(light);
+                aroundViews.put(statusBar, Boolean.TRUE);
+            }
+        }
         if (pageTop > 0) {
             glowAroundPage(window, root, pageTop, root.getWidth() / 2, ThemeUtils.getAppBackgroundColor(), 0);
         }
@@ -286,7 +310,7 @@ public final class PageAmbientColors {
             if (view instanceof ViewGroup) hideStatusBarScrims(view);
             Drawable background = view.getBackground();
             // The window background is done by updateStatusBar.
-            if (background != null && depth > 0 && !(background instanceof Overlay)
+            if (background != null && depth > 0 && view.getId() != statusBarViewId && !(background instanceof Overlay)
                     && !(background instanceof PageLight)) {
                 Drawable overlay = PageLight.overlayFor(view, background, pageColor, false);
                 if (overlay != null) {
@@ -309,6 +333,14 @@ public final class PageAmbientColors {
             if (view == null || view == root || isInside(view, root)) continue;
             Drawable background = view.getBackground();
             if (background == null || background instanceof Overlay) continue;
+            if (view.getId() == statusBarViewId) {
+                if (background instanceof ColorDrawable color) {
+                    ColorLight light = new ColorLight(view, color, false);
+                    light.hiddenWhenLit = true;
+                    view.setBackground(light);
+                }
+                continue;
+            }
             Drawable overlay = PageLight.overlayFor(view, background, ThemeUtils.getAppBackgroundColor(), false);
             if (overlay != null) {
                 setOutsidePage(overlay);
@@ -411,6 +443,7 @@ public final class PageAmbientColors {
             if (open && Settings.INTERFACE_AMBIENT_COLORS.get()) {
                 handler.postDelayed(PageAmbientColors::logShortsBars, 1500);
             }
+            if (isAvailable()) Utils.runOnMainThread(() -> ShortsAmbientColors.setOpen(open));
         });
         NavigationBar.addOnNavigationButtonChangedListener(button -> Utils.runOnMainThread(() -> {
             final boolean away = button != NavigationBar.NavigationButton.HOME
@@ -631,6 +664,10 @@ public final class PageAmbientColors {
 
     private static void invalidateToolbar() {
         for (View view : overlayViews.keySet()) {
+            if (view != null) view.invalidate();
+        }
+        // These are not redrawn when the page is, and would keep an old or a fading glow.
+        for (View view : aroundViews.keySet()) {
             if (view != null) view.invalidate();
         }
         View toolbar = NavigationBar.getToolbarLayout();
@@ -855,6 +892,8 @@ public final class PageAmbientColors {
         private final Drawable original;
         private Page page = Page.NONE;
         private boolean scrollSamplePending;
+        /** A channel page is not sampled again once scrolled, also when it is shown again. */
+        private boolean channelScrolled;
 
         /** Colors as shown, faded from {@code from} to {@code to}. */
         private int fromPrimary, fromAccent, toPrimary, toAccent;
@@ -1017,6 +1056,10 @@ public final class PageAmbientColors {
          */
         private void onScrolled() {
             View root = rootRef.get();
+            if (page == Page.CHANNEL && root != null && root.isShown() && isCurrent()) {
+                // The header scrolled away, and what is at the top now are videos.
+                channelScrolled = true;
+            }
             if (page != Page.FEED || root == null || !root.isShown() || !isCurrent()) return;
             if (!scrollSamplePending) {
                 scrollSamplePending = true;
@@ -1352,6 +1395,7 @@ public final class PageAmbientColors {
 
                 final Page sampledPage = page;
                 if (sampledPage == Page.CHANNEL) {
+                    if (channelScrolled) return;
                     // The banner and the avatar, which are at the top while the page is new.
                     if (SystemClock.uptimeMillis() - pageSetTime > FIRST_SAMPLES_MS[FIRST_SAMPLES_MS.length - 1] + 500) {
                         return;
@@ -1658,6 +1702,8 @@ public final class PageAmbientColors {
         private ColorDrawable original;
         final boolean opaque;
         boolean outsidePage;
+        /** Draws nothing while a page glows. */
+        boolean hiddenWhenLit;
 
         ColorLight(View view, ColorDrawable background, boolean opaque) {
             super(background.getColor());
@@ -1680,6 +1726,13 @@ public final class PageAmbientColors {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
+            if (hiddenWhenLit) {
+                if (shownLight() == null && original != null) {
+                    original.setBounds(getBounds());
+                    original.draw(canvas);
+                }
+                return;
+            }
             drawOverlay(canvas, viewRef.get(), original, getBounds(), opaque, outsidePage);
         }
 
