@@ -202,6 +202,15 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   onPreDraw'da araç çubuğu sarılmamışsa sarılıyor. Shorts: 24x96 örnekte videonun kendi siyah satırları (her kanal ≤18)
   bulunuyor, renk resmin kenarından; ışık video yüzeyinin `ViewOverlay`'ine (`VideoBarsLight`) ve arkadaki siyah
   arka planlara aynı pencere koordinatlarında çiziliyor. Test APK yt-morphe run 46374722381 (#181).
+- Test #181: kanal rengi onaylandı. Shorts: tam 9:16 videolarda durum çubuğu ve alt çubuk arkası 0x0f0f0f kalıyor (log:
+  `slim_status_bar_player_container` arka planı YouTube tarafından yeniden atanıyor, `pane_fragment_container`'ı sayfa kodu
+  ColorLight ile yeniden sarıyordu; durum çubuğu bandı muhtemelen CollapsingToolbarLayout'un kendi scrim'i). Kaydırırken bant
+  ışığı diğer Short'un resminin üstüne biniyordu. Soğuk açılışta bazen üst kısım (araç çubuğu + durum çubuğu) ışıksız kalıyor.
+- **Commit `4d9cbfa3e`:** Shorts: videonun ataları her tick'te sarılıyor, sayfa kodu `BarLight`'a dokunmuyor
+  (`isShortsLight`), `toolbar_container`'ın koyu ColorDrawable alanları (scrim) `BarLight` ile değiştiriliyor (log "Shorts
+  ambient colors status bar scrim:"); her karede video konumu izleniyor, hareket ederken ve duruştan 350 ms sonrasına kadar
+  bant ışığı çizilmiyor ve örnek alınmıyor. Sayfa: ışıksız çizilmiş sarmalayıcılar (`drewUnlit`) renk gelince yeniden çiziliyor.
+  Test APK yt-morphe run 46422796477 (#182).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
