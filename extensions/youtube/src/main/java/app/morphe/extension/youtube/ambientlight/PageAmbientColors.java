@@ -245,6 +245,54 @@ public final class PageAmbientColors {
         }
     }
 
+    private static boolean isAppBar(View view) {
+        for (Class<?> type = view.getClass(); type != null && type != ViewGroup.class; type = type.getSuperclass()) {
+            if (type.getSimpleName().contains("AppBarLayout")) return true;
+        }
+        return false;
+    }
+
+    private static final Map<Class<?>, List<Field>> appBarFields = new java.util.HashMap<>();
+    /** The fills of app bars with the glow, and their bars. */
+    private static final Map<ToolbarLight, WeakReference<View>> appBarLights = new WeakHashMap<>();
+
+    /**
+     * The bar at the top of a page fills itself and the status bar with a color of its own while
+     * the app starts or the page is scrolled. The glow is drawn over that fill, which is not its
+     * background.
+     */
+    private static void wrapAppBar(View appBar, @Nullable List<String> wrapped) {
+        // Not its background, which the app may expect to be of its own type.
+        try {
+            List<Field> fields = appBarFields.get(appBar.getClass());
+            if (fields == null) {
+                fields = new ArrayList<>();
+                for (Class<?> type = appBar.getClass(); type != null && type != ViewGroup.class;
+                     type = type.getSuperclass()) {
+                    for (Field field : type.getDeclaredFields()) {
+                        if (Modifier.isStatic(field.getModifiers()) || field.getType() != Drawable.class) continue;
+                        field.setAccessible(true);
+                        fields.add(field);
+                    }
+                }
+                appBarFields.put(appBar.getClass(), fields);
+            }
+            for (Field field : fields) {
+                if (!(field.get(appBar) instanceof Drawable drawable) || drawable == appBar.getBackground()
+                        || drawable instanceof Overlay || ShortsAmbientColors.isShortsLight(drawable)) continue;
+                ToolbarLight light = new ToolbarLight(appBar, drawable);
+                light.setBounds(drawable.getBounds());
+                light.setCallback(appBar);
+                field.set(appBar, light);
+                appBarLights.put(light, new WeakReference<>(appBar));
+                final String name = field.getName() + "=" + drawable.getClass().getSimpleName();
+                Logger.printDebug(() -> "Page ambient colors app bar drawable: " + name);
+            }
+        } catch (Exception ex) {
+            Logger.printDebug(() -> "Page ambient colors: app bar drawables not readable", ex);
+        }
+    }
+
     static String idNameOf(View view) {
         return PageLight.idName(view);
     }
@@ -1060,6 +1108,10 @@ public final class PageAmbientColors {
                     redrawUnlit(toolbar);
                     for (View view : aroundViews.keySet()) redrawUnlit(view);
                     for (View view : overlayViews.keySet()) redrawUnlit(view);
+                    for (Map.Entry<ToolbarLight, WeakReference<View>> entry : appBarLights.entrySet()) {
+                        View appBar = entry.getValue().get();
+                        if (entry.getKey() != null && appBar != null && entry.getKey().drewUnlit()) appBar.invalidate();
+                    }
                     View decor = root.getRootView();
                     redrawUnlit(decor);
                 }
@@ -1147,6 +1199,7 @@ public final class PageAmbientColors {
                     wrapBackground(view, pageColor, minWidth, kept, wrapped);
                 }
             }
+            if (view != root && view.getWidth() >= minWidth && isAppBar(view)) wrapAppBar(view, wrapped);
             if (view instanceof ViewGroup group) {
                 // Of a list only its pages and rows as wide as the page, and not the cards of a shelf.
                 final boolean list = view instanceof RecyclerView;
@@ -1944,6 +1997,22 @@ public final class PageAmbientColors {
         @Override
         public boolean getPadding(@NonNull Rect padding) {
             return original != null && original.getPadding(padding);
+        }
+
+        @Override
+        protected boolean onStateChange(@NonNull int[] state) {
+            return original != null && original.setState(state);
+        }
+
+        @Override
+        public boolean isStateful() {
+            return original != null && original.isStateful();
+        }
+
+        @Override
+        public boolean setVisible(boolean visible, boolean restart) {
+            if (original != null) original.setVisible(visible, restart);
+            return super.setVisible(visible, restart);
         }
 
         @Override

@@ -50,7 +50,7 @@ import app.morphe.extension.youtube.shared.ShortsPlayerState;
  * Fills the black bars above and below a Short, and the bar behind the navigation bar, with the
  * colors of the top and the bottom of the video, as a glow coming from the video.
  */
-final class ShortsAmbientColors {
+public final class ShortsAmbientColors {
     private ShortsAmbientColors() {
     }
 
@@ -265,54 +265,205 @@ final class ShortsAmbientColors {
 
     /** @return If the background is drawn with the glow of the Shorts. */
     static boolean isShortsLight(@Nullable Drawable background) {
-        return background instanceof BarLight;
+        return background instanceof BarLight || background instanceof ScrimLight;
     }
 
-    private static int toolbarContainerId = -1;
-    private static final Map<Class<?>, List<java.lang.reflect.Field>> scrimFields = new java.util.HashMap<>();
+    private static final String[] BAR_ID_NAMES = {"appbar_layout", "toolbar_container"};
+    private static int[] barIds;
+    private static final Map<Class<?>, List<java.lang.reflect.Field>> drawableFields = new java.util.HashMap<>();
+    private static final java.util.Set<String> loggedFields = new java.util.HashSet<>();
 
     /**
      * The top bar of the Shorts draws the status bar with a dark color of its own, which is not its
-     * background. It is drawn with the glow over it.
+     * background, as the status bar foreground of an AppBarLayout. These are drawn with the glow
+     * over them.
      */
     private static void wrapStatusBarScrims(View decor) {
-        if (toolbarContainerId == -1) {
-            toolbarContainerId = app.morphe.extension.shared.ResourceUtils.getIdentifier(
-                    app.morphe.extension.shared.ResourceType.ID, "toolbar_container");
-        }
-        if (toolbarContainerId == 0) return;
-        View container = decor.findViewById(toolbarContainerId);
-        if (container == null) return;
-        try {
-            List<java.lang.reflect.Field> fields = scrimFields.get(container.getClass());
-            if (fields == null) {
-                fields = new ArrayList<>();
-                for (Class<?> type = container.getClass(); type != null && type != ViewGroup.class;
-                     type = type.getSuperclass()) {
-                    for (java.lang.reflect.Field field : type.getDeclaredFields()) {
-                        if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
-                                || !Drawable.class.isAssignableFrom(field.getType())) continue;
-                        field.setAccessible(true);
-                        fields.add(field);
-                    }
-                }
-                scrimFields.put(container.getClass(), fields);
+        if (barIds == null) {
+            barIds = new int[BAR_ID_NAMES.length];
+            for (int i = 0; i < BAR_ID_NAMES.length; i++) {
+                barIds[i] = app.morphe.extension.shared.ResourceUtils.getIdentifier(
+                        app.morphe.extension.shared.ResourceType.ID, BAR_ID_NAMES[i]);
             }
-            for (java.lang.reflect.Field field : fields) {
-                if (field.get(container) instanceof ColorDrawable color && color != container.getBackground()
-                        && !(color instanceof BarLight) && isDark(color)) {
-                    BarLight light = new BarLight(container, color);
-                    light.setBounds(color.getBounds());
-                    light.setCallback(container);
-                    field.set(container, light);
-                    wrapped.put(container, Boolean.TRUE);
-                    Logger.printDebug(() -> "Shorts ambient colors status bar scrim: " + field.getName());
+        }
+        for (int id : barIds) {
+            View bar = id == 0 ? null : decor.findViewById(id);
+            if (bar != null) wrapDrawableFields(bar);
+        }
+    }
+
+    private static List<java.lang.reflect.Field> drawableFieldsOf(Class<?> viewClass) {
+        List<java.lang.reflect.Field> fields = drawableFields.get(viewClass);
+        if (fields != null) return fields;
+        fields = new ArrayList<>();
+        for (Class<?> type = viewClass; type != null && type != ViewGroup.class && type != View.class;
+             type = type.getSuperclass()) {
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                // Only fields that can hold the wrapper.
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                        || field.getType() != Drawable.class) continue;
+                field.setAccessible(true);
+                fields.add(field);
+            }
+        }
+        drawableFields.put(viewClass, fields);
+        return fields;
+    }
+
+    private static void wrapDrawableFields(View bar) {
+        try {
+            for (java.lang.reflect.Field field : drawableFieldsOf(bar.getClass())) {
+                if (!(field.get(bar) instanceof Drawable drawable) || drawable == bar.getBackground()
+                        || drawable instanceof ScrimLight) continue;
+                ScrimLight light = new ScrimLight(bar, drawable);
+                field.set(bar, light);
+                wrapped.put(bar, Boolean.TRUE);
+                final String name = bar.getClass().getSimpleName() + "." + field.getName() + "="
+                        + drawable.getClass().getSimpleName();
+                if (loggedFields.add(name)) {
+                    Logger.printDebug(() -> "Shorts ambient colors bar drawable: " + name);
                 }
             }
         } catch (Exception ex) {
-            Logger.printDebug(() -> "Shorts ambient colors: scrims not readable", ex);
+            Logger.printDebug(() -> "Shorts ambient colors: bar drawables not readable", ex);
         }
     }
+
+    /**
+     * Injection point, from the glass navigation bar over the Shorts player, which fills the bar
+     * around its capsule.
+     */
+    public static void drawBarGlow(View bar, Canvas canvas, Rect bounds) {
+        try {
+            if (!isActive()) return;
+            int[] location = new int[2];
+            bar.getLocationInWindow(location);
+            if (drawBars(canvas, glassPaint, bounds, location[0], location[1], bar.getRootView().getHeight(),
+                    videoRect.top, videoRect.bottom)) {
+                bar.invalidate();
+            }
+        } catch (Exception ex) {
+            Logger.printException(() -> "Shorts ambient colors drawBarGlow failure", ex);
+        }
+    }
+
+    private static final Paint glassPaint = new Paint(Paint.DITHER_FLAG);
+
+    /**
+     * A drawable of a bar, such as the fill of the status bar, with the glow over what it draws.
+     */
+    private static final class ScrimLight extends Drawable implements Drawable.Callback {
+        private final WeakReference<View> viewRef;
+        private final Drawable original;
+        private final Paint paint = new Paint(Paint.DITHER_FLAG);
+        private final int[] location = new int[2];
+
+        ScrimLight(View view, Drawable original) {
+            viewRef = new WeakReference<>(view);
+            this.original = original;
+            setBounds(original.getBounds());
+            original.setCallback(this);
+            setCallback(view);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            Rect bounds = getBounds();
+            View view = viewRef.get();
+            if (view == null || !isActive() || bounds.isEmpty()) {
+                original.draw(canvas);
+                return;
+            }
+            final int layer = canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null);
+            original.draw(canvas);
+            paint.setXfermode(SRC_ATOP);
+            view.getLocationInWindow(location);
+            drawBars(canvas, paint, bounds, location[0], location[1], view.getRootView().getHeight(),
+                    videoRect.top, videoRect.bottom);
+            canvas.restoreToCount(layer);
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull Rect bounds) {
+            original.setBounds(bounds);
+        }
+
+        @Override
+        protected boolean onStateChange(@NonNull int[] state) {
+            return original.setState(state);
+        }
+
+        @Override
+        public boolean isStateful() {
+            return original.isStateful();
+        }
+
+        @Override
+        public boolean setVisible(boolean visible, boolean restart) {
+            original.setVisible(visible, restart);
+            return super.setVisible(visible, restart);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            original.setAlpha(alpha);
+        }
+
+        @Override
+        public int getAlpha() {
+            return original.getAlpha();
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+            original.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public void setTintList(@Nullable ColorStateList tint) {
+            original.setTintList(tint);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return original.getIntrinsicWidth();
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return original.getIntrinsicHeight();
+        }
+
+        @NonNull
+        @Override
+        public Drawable mutate() {
+            original.mutate();
+            return this;
+        }
+
+        @Override
+        public void invalidateDrawable(@NonNull Drawable who) {
+            invalidateSelf();
+        }
+
+        @Override
+        public void scheduleDrawable(@NonNull Drawable who, @NonNull Runnable what, long when) {
+            scheduleSelf(what, when);
+        }
+
+        @Override
+        public void unscheduleDrawable(@NonNull Drawable who, @NonNull Runnable what) {
+            unscheduleSelf(what);
+        }
+    }
+
+    private static final android.graphics.PorterDuffXfermode SRC_ATOP =
+            new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP);
 
     private static boolean reachesOutsideVideo(View view) {
         int[] location = new int[2];
