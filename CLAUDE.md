@@ -183,6 +183,16 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   Insets eklendi. Debug log: "Page ambient colors status bar band:" (durum çubuğu bandındaki görünümler), Shorts açılınca
   "Page ambient colors Shorts status bar:/bottom:" (Shorts çubukları için teşhis, henüz ışık yok). Test APK yt-morphe run
   46353420291 (#179).
+- Test #179 logu: durum çubuğunu YouTube'un `global_status_bar_view`'ı (1260x147, her şeyin üstünde, ana sayfada 0x99/0xFF siyah,
+  kanalda 0) çiziyor; bizim sarmalayıcı yeniden çizilmediği için koyu/eski renkte kalıyordu (ana sayfa da etkilendi). Kanal
+  rengi kaydırınca videolardan alınabiliyordu (başlık listenin içinde). "Siz" kesiği YouTube'un kendisi (ayar kapalıyken de var).
+  Shorts: video çevresi `fragment_container_view` vb. siyah ColorDrawable, alt çubuk arkası `slim_status_bar_player_container`.
+- **Commit `a35e194fd`:** `global_status_bar_view` ışıklı sayfada hiç çizilmiyor (`hiddenWhenLit`), altındaki ışık görünüyor; sayfa
+  dışı sarmalayıcılar ışık değişince invalidate ediliyor; kanal sayfası bir kez kaydırılınca bir daha örneklenmiyor
+  (`channelScrolled`). Yeni `ShortsAmbientColors`: ekran ortasındaki video yüzeyinden (PixelCopy/TextureView) 400 ms'de bir üst ve
+  alt kenar rengi; pencere genişliğinde siyah arka planlar (`BarLight`, ColorDrawable alt sınıfı) videonun üstünde/altında
+  videodan uzaklaştıkça azalan ışık (0xD0→0x58), alt çubuğun arkası dahil. Debug log: "Shorts ambient colors video:".
+  Test APK yt-morphe run 46365943229 (#180).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
