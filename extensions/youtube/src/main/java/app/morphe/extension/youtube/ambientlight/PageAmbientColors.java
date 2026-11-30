@@ -90,6 +90,7 @@ public final class PageAmbientColors {
 
     /** Images load after the page, so the first color is taken again a few times. */
     private static final long[] FIRST_SAMPLES_MS = {300, 900, 1800, 3200, 5000};
+    private static final long[] CHANNEL_SAMPLES_MS = {300, 900, 1800, 3200, 5000, 7500, 10000, 14000};
     /** While a feed is scrolled, its color is taken again this often. */
     private static final long SCROLL_SAMPLE_INTERVAL_MS = 250;
     /** And once more when it stopped. */
@@ -839,6 +840,30 @@ public final class PageAmbientColors {
         return null;
     }
 
+    /**
+     * @return The banner of a channel: the largest image as wide as the page near its top.
+     */
+    @Nullable
+    private static View findBanner(View view, int pageWidth) {
+        if (view.getVisibility() != View.VISIBLE) return null;
+        if (view instanceof android.widget.ImageView && view.getWidth() >= pageWidth * 0.9f
+                && view.getHeight() >= view.getWidth() * 0.12f && view.getHeight() <= view.getWidth() * 0.8f) {
+            return view;
+        }
+        if (view instanceof ViewGroup group) {
+            View best = null;
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                View banner = findBanner(group.getChildAt(i), pageWidth);
+                if (banner != null && (best == null
+                        || (long) banner.getWidth() * banner.getHeight() > (long) best.getWidth() * best.getHeight())) {
+                    best = banner;
+                }
+            }
+            return best;
+        }
+        return null;
+    }
+
     private static boolean isDarkTheme() {
         return Utils.isDarkModeEnabled();
     }
@@ -892,8 +917,8 @@ public final class PageAmbientColors {
         private final Drawable original;
         private Page page = Page.NONE;
         private boolean scrollSamplePending;
-        /** A channel page is not sampled again once scrolled, also when it is shown again. */
-        private boolean channelScrolled;
+        /** The window position of the banner of a channel when it was first found, or else -1. */
+        private int bannerTop = -1;
 
         /** Colors as shown, faded from {@code from} to {@code to}. */
         private int fromPrimary, fromAccent, toPrimary, toAccent;
@@ -976,7 +1001,7 @@ public final class PageAmbientColors {
                 listen(true);
                 if (isCurrent()) clearPageBackgrounds();
                 handler.postDelayed(clearRunnable, CLEAR_DELAY_MS);
-                for (long delay : FIRST_SAMPLES_MS) {
+                for (long delay : page == Page.CHANNEL ? CHANNEL_SAMPLES_MS : FIRST_SAMPLES_MS) {
                     handler.postDelayed(() -> {
                         if (this.page == page) sample();
                     }, delay);
@@ -1026,6 +1051,9 @@ public final class PageAmbientColors {
                 if (root == null || !isLit() || !isCurrent() || !root.isShown()) return true;
                 updateStatusBar(true);
                 rewrapAroundViews(root);
+                // When the app starts, the toolbar can be made after the page.
+                View toolbar = NavigationBar.getToolbarLayout();
+                if (toolbar != null && !(toolbar.getBackground() instanceof Overlay)) invalidateToolbar();
                 for (View view : overlayViews.keySet()) {
                     if (view == null) continue;
                     Drawable background = view.getBackground();
@@ -1056,10 +1084,6 @@ public final class PageAmbientColors {
          */
         private void onScrolled() {
             View root = rootRef.get();
-            if (page == Page.CHANNEL && root != null && root.isShown() && isCurrent()) {
-                // The header scrolled away, and what is at the top now are videos.
-                channelScrolled = true;
-            }
             if (page != Page.FEED || root == null || !root.isShown() || !isCurrent()) return;
             if (!scrollSamplePending) {
                 scrollSamplePending = true;
@@ -1395,9 +1419,20 @@ public final class PageAmbientColors {
 
                 final Page sampledPage = page;
                 if (sampledPage == Page.CHANNEL) {
-                    if (channelScrolled) return;
                     // The banner and the avatar, which are at the top while the page is new.
-                    if (SystemClock.uptimeMillis() - pageSetTime > FIRST_SAMPLES_MS[FIRST_SAMPLES_MS.length - 1] + 500) {
+                    // Banners load slowly, and a page without colors yet is sampled for longer.
+                    if (SystemClock.uptimeMillis() - pageSetTime > CHANNEL_SAMPLES_MS[CHANNEL_SAMPLES_MS.length - 1] + 500) {
+                        return;
+                    }
+                    // The header scrolls with the page, and what is at the top then are videos.
+                    View banner = findBanner(root, rect.width());
+                    if (banner != null) {
+                        int[] bannerLocation = new int[2];
+                        banner.getLocationInWindow(bannerLocation);
+                        if (bannerTop < 0) bannerTop = bannerLocation[1];
+                        if (bannerLocation[1] < bannerTop - windowHeight / 50) return;
+                    } else if (bannerTop >= 0) {
+                        // Scrolled out of the list.
                         return;
                     }
                     RecyclerView list = findList(root, new Rect(), rect.width() / 2, windowHeight / 4);

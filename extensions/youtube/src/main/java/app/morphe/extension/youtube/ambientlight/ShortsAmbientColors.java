@@ -56,8 +56,10 @@ final class ShortsAmbientColors {
 
     private static final long CAPTURE_INTERVAL_MS = 400;
     private static final long FADE_MS = 400;
-    private static final int SAMPLE_WIDTH = 16;
-    private static final int SAMPLE_HEIGHT = 28;
+    private static final int SAMPLE_WIDTH = 24;
+    private static final int SAMPLE_HEIGHT = 96;
+    /** A row of the video this dark is a black bar of the video itself, above or below the picture. */
+    private static final int MAX_BAR_CHANNEL = 18;
     /** The rows of the video, of its height, whose color is that of its top or bottom. */
     private static final float EDGE_FRACTION = 0.18f;
     /** The strength of the glow next to the video, and at the edge of the screen. */
@@ -81,6 +83,9 @@ final class ShortsAmbientColors {
 
     /** The video in window coordinates. */
     private static final Rect videoRect = new Rect();
+    /** The black bars of the video itself, of its height, which the glow is drawn over. */
+    private static float topBarFraction, bottomBarFraction;
+    private static final Map<View, Drawable> videoOverlays = new WeakHashMap<>();
     private static boolean hasColors;
     private static int fromTop, fromBottom, toTop, toBottom;
     private static long fadeStart;
@@ -118,6 +123,8 @@ final class ShortsAmbientColors {
                 if (video == null || !video.isShown() || !contains(video, centerX, centerY)) {
                     video = findVideo(decor, centerX, centerY, null);
                     videoRef = new WeakReference<>(video);
+                    // The bars of the video before are not those of this one.
+                    topBarFraction = bottomBarFraction = 0;
                 }
                 if (video != null) {
                     int[] location = new int[2];
@@ -125,6 +132,7 @@ final class ShortsAmbientColors {
                     videoRect.set(location[0], location[1],
                             location[0] + video.getWidth(), location[1] + video.getHeight());
                     if (ticks++ % 5 == 0) wrapBackgrounds(decor, decor.getWidth() / 2, 0);
+                    addVideoOverlay(video);
                     if (!captureInFlight) capture(video);
                 }
                 if (!loggedSetup) {
@@ -248,12 +256,127 @@ final class ShortsAmbientColors {
 
     /** Worker thread. */
     private static void analyze(Bitmap bitmap) {
-        final int rows = Math.max(1, Math.round(SAMPLE_HEIGHT * EDGE_FRACTION));
         int[] pixels = new int[SAMPLE_WIDTH * SAMPLE_HEIGHT];
         bitmap.getPixels(pixels, 0, SAMPLE_WIDTH, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
-        final int top = edgeColor(pixels, 0, rows);
-        final int bottom = edgeColor(pixels, SAMPLE_HEIGHT - rows, SAMPLE_HEIGHT);
-        handler.post(() -> setColors(barColor(top), barColor(bottom)));
+        // A video narrower than the screen is shown with black bars of its own above and below.
+        int topBars = 0;
+        while (topBars < SAMPLE_HEIGHT && isBarRow(pixels, topBars)) topBars++;
+        // All black, as while the video loads.
+        if (topBars >= SAMPLE_HEIGHT - 4) return;
+        int bottomBars = 0;
+        while (bottomBars < SAMPLE_HEIGHT - topBars && isBarRow(pixels, SAMPLE_HEIGHT - 1 - bottomBars)) bottomBars++;
+        // A dark scene at an edge is no bar.
+        if (topBars < 2) topBars = 0;
+        if (bottomBars < 2) bottomBars = 0;
+        final int contentRows = SAMPLE_HEIGHT - topBars - bottomBars;
+        final int rows = Math.max(2, Math.round(contentRows * EDGE_FRACTION));
+        final int top = edgeColor(pixels, topBars, topBars + rows);
+        final int bottom = edgeColor(pixels, SAMPLE_HEIGHT - bottomBars - rows, SAMPLE_HEIGHT - bottomBars);
+        final float topFraction = topBars / (float) SAMPLE_HEIGHT;
+        final float bottomFraction = bottomBars / (float) SAMPLE_HEIGHT;
+        handler.post(() -> {
+            if (topFraction != topBarFraction || bottomFraction != bottomBarFraction) {
+                topBarFraction = topFraction;
+                bottomBarFraction = bottomFraction;
+                invalidateAll();
+            }
+            setColors(barColor(top), barColor(bottom));
+        });
+    }
+
+    private static boolean isBarRow(int[] pixels, int row) {
+        for (int x = 0; x < SAMPLE_WIDTH; x++) {
+            int pixel = pixels[row * SAMPLE_WIDTH + x];
+            if (Color.red(pixel) > MAX_BAR_CHANNEL || Color.green(pixel) > MAX_BAR_CHANNEL
+                    || Color.blue(pixel) > MAX_BAR_CHANNEL) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The video surface shows through the window, and the views behind it are not seen. Its own
+     * black bars are covered by the glow drawn over it.
+     */
+    private static void addVideoOverlay(View video) {
+        Drawable overlay = videoOverlays.get(video);
+        if (overlay == null) {
+            overlay = new VideoBarsLight(video);
+            video.getOverlay().add(overlay);
+            videoOverlays.put(video, overlay);
+        }
+        if (overlay.getBounds().width() != video.getWidth() || overlay.getBounds().height() != video.getHeight()) {
+            overlay.setBounds(0, 0, video.getWidth(), video.getHeight());
+        }
+    }
+
+    /**
+     * Draws the glow above and below the picture of the video, in a canvas whose origin is at the
+     * window position given.
+     *
+     * @return If the glow is still fading.
+     */
+    private static boolean drawBars(Canvas canvas, Paint paint, Rect bounds, int viewWindowX, int viewWindowY,
+                                    int windowBottom) {
+        final float fraction = fraction();
+        final int top = mix(fromTop, toTop, fraction);
+        final int bottom = mix(fromBottom, toBottom, fraction);
+        final int pictureTop = videoRect.top + Math.round(videoRect.height() * topBarFraction);
+        final int pictureBottom = videoRect.bottom - Math.round(videoRect.height() * bottomBarFraction);
+
+        canvas.save();
+        canvas.clipRect(bounds);
+        canvas.translate(-viewWindowX, -viewWindowY);
+        // Above the picture, strongest next to it.
+        if (pictureTop > 0) {
+            paint.setShader(new LinearGradient(0, pictureTop, 0, 0,
+                    withAlpha(top, ALPHA_NEAR), withAlpha(top, ALPHA_FAR), Shader.TileMode.CLAMP));
+            canvas.drawRect(viewWindowX + bounds.left, 0, viewWindowX + bounds.right, pictureTop, paint);
+        }
+        // Below it, down to the bottom of the screen behind the navigation bar.
+        if (pictureBottom < windowBottom) {
+            paint.setShader(new LinearGradient(0, pictureBottom, 0, windowBottom,
+                    withAlpha(bottom, ALPHA_NEAR), withAlpha(bottom, ALPHA_FAR), Shader.TileMode.CLAMP));
+            canvas.drawRect(viewWindowX + bounds.left, pictureBottom, viewWindowX + bounds.right, windowBottom, paint);
+        }
+        canvas.restore();
+        return fraction < 1f;
+    }
+
+    /** The glow over the black bars of the video. */
+    private static final class VideoBarsLight extends Drawable {
+        private final WeakReference<View> videoRef;
+        private final Paint paint = new Paint(Paint.DITHER_FLAG);
+        private final int[] location = new int[2];
+
+        VideoBarsLight(View video) {
+            videoRef = new WeakReference<>(video);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            View video = videoRef.get();
+            if (video == null || !isActive() || video != ShortsAmbientColors.videoRef.get()) return;
+            if (topBarFraction == 0 && bottomBarFraction == 0) return;
+            video.getLocationInWindow(location);
+            if (drawBars(canvas, paint, getBounds(), location[0], location[1], video.getRootView().getHeight())) {
+                invalidateSelf();
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
     }
 
     /** The average color of the rows, where the more colorful pixels count more. */
@@ -309,6 +432,9 @@ final class ShortsAmbientColors {
         for (View view : wrapped.keySet()) {
             if (view != null) view.invalidate();
         }
+        for (Drawable overlay : videoOverlays.values()) {
+            if (overlay != null) overlay.invalidateSelf();
+        }
     }
 
     private static int mix(int from, int to, float fraction) {
@@ -353,29 +479,10 @@ final class ShortsAmbientColors {
             }
             View view = viewRef.get();
             if (view == null || !isActive()) return;
-            final float fraction = fraction();
-            final int top = mix(fromTop, toTop, fraction);
-            final int bottom = mix(fromBottom, toBottom, fraction);
             view.getLocationInWindow(location);
-            final int windowBottom = view.getRootView().getHeight();
-
-            canvas.save();
-            canvas.clipRect(bounds);
-            canvas.translate(-location[0], -location[1]);
-            // Above the video, strongest next to it.
-            if (videoRect.top > 0) {
-                paint.setShader(new LinearGradient(0, videoRect.top, 0, 0,
-                        withAlpha(top, ALPHA_NEAR), withAlpha(top, ALPHA_FAR), Shader.TileMode.CLAMP));
-                canvas.drawRect(videoRect.left, 0, videoRect.right, videoRect.top, paint);
+            if (drawBars(canvas, paint, bounds, location[0], location[1], view.getRootView().getHeight())) {
+                invalidateSelf();
             }
-            // Below it, down to the bottom of the screen behind the navigation bar.
-            if (videoRect.bottom < windowBottom) {
-                paint.setShader(new LinearGradient(0, videoRect.bottom, 0, windowBottom,
-                        withAlpha(bottom, ALPHA_NEAR), withAlpha(bottom, ALPHA_FAR), Shader.TileMode.CLAMP));
-                canvas.drawRect(videoRect.left, videoRect.bottom, videoRect.right, windowBottom, paint);
-            }
-            canvas.restore();
-            if (fraction < 1f) invalidateSelf();
         }
 
         @Override
