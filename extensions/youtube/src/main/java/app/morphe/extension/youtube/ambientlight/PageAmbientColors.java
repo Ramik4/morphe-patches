@@ -312,6 +312,7 @@ public final class PageAmbientColors {
             Drawable background = view.getBackground();
             // The window background is done by updateStatusBar.
             if (background != null && depth > 0 && view.getId() != statusBarViewId && !(background instanceof Overlay)
+                    && !ShortsAmbientColors.isShortsLight(background)
                     && !(background instanceof PageLight)) {
                 Drawable overlay = PageLight.overlayFor(view, background, pageColor, false);
                 if (overlay != null) {
@@ -333,7 +334,8 @@ public final class PageAmbientColors {
         for (View view : aroundViews.keySet()) {
             if (view == null || view == root || isInside(view, root)) continue;
             Drawable background = view.getBackground();
-            if (background == null || background instanceof Overlay) continue;
+            if (background == null || background instanceof Overlay
+                    || ShortsAmbientColors.isShortsLight(background)) continue;
             if (view.getId() == statusBarViewId) {
                 if (background instanceof ColorDrawable color) {
                     ColorLight light = new ColorLight(view, color, false);
@@ -1054,6 +1056,13 @@ public final class PageAmbientColors {
                 // When the app starts, the toolbar can be made after the page.
                 View toolbar = NavigationBar.getToolbarLayout();
                 if (toolbar != null && !(toolbar.getBackground() instanceof Overlay)) invalidateToolbar();
+                if (hasColors) {
+                    redrawUnlit(toolbar);
+                    for (View view : aroundViews.keySet()) redrawUnlit(view);
+                    for (View view : overlayViews.keySet()) redrawUnlit(view);
+                    View decor = root.getRootView();
+                    redrawUnlit(decor);
+                }
                 for (View view : overlayViews.keySet()) {
                     if (view == null) continue;
                     Drawable background = view.getBackground();
@@ -1639,6 +1648,16 @@ public final class PageAmbientColors {
         Drawable original();
 
         boolean isOpaque();
+
+        /** If it was last drawn while no page glowed, and is drawn again once one does. */
+        boolean drewUnlit();
+    }
+
+    /** Views drawn before the page had its glow, as when the app starts, are drawn again. */
+    private static void redrawUnlit(@Nullable View view) {
+        if (view != null && view.getBackground() instanceof Overlay overlay && overlay.drewUnlit()) {
+            view.invalidate();
+        }
     }
 
     private static final int[] overlayLocation = new int[2];
@@ -1759,8 +1778,16 @@ public final class PageAmbientColors {
             return opaque;
         }
 
+        private boolean drewUnlit;
+
+        @Override
+        public boolean drewUnlit() {
+            return drewUnlit;
+        }
+
         @Override
         public void draw(@NonNull Canvas canvas) {
+            drewUnlit = shownLight() == null;
             if (hiddenWhenLit) {
                 if (shownLight() == null && original != null) {
                     original.setBounds(getBounds());
@@ -1881,8 +1908,16 @@ public final class PageAmbientColors {
             return opaque;
         }
 
+        private boolean drewUnlit;
+
+        @Override
+        public boolean drewUnlit() {
+            return drewUnlit;
+        }
+
         @Override
         public void draw(@NonNull Canvas canvas) {
+            drewUnlit = shownLight() == null;
             drawOverlay(canvas, viewRef.get(), original, getBounds(), opaque, outsidePage);
         }
 

@@ -92,6 +92,39 @@ final class ShortsAmbientColors {
 
     private static final Runnable tickRunnable = ShortsAmbientColors::tick;
 
+    /** When the video last moved, as while the Shorts are swiped. Its bars are not known then. */
+    private static long movedTime;
+    private static final long SETTLE_MS = 350;
+    private static final int[] frameLocation = new int[2];
+    private static final Rect frameRect = new Rect();
+    private static WeakReference<View> observedRef = new WeakReference<>(null);
+    private static final android.view.ViewTreeObserver.OnPreDrawListener preDrawListener = () -> {
+        try {
+            View video = videoRef.get();
+            if (open && video != null && video.isAttachedToWindow()) {
+                video.getLocationInWindow(frameLocation);
+                frameRect.set(frameLocation[0], frameLocation[1],
+                        frameLocation[0] + video.getWidth(), frameLocation[1] + video.getHeight());
+                if (!frameRect.equals(videoRect)) {
+                    // The glow of the bars would be drawn over the picture of the other Short.
+                    movedTime = SystemClock.uptimeMillis();
+                    videoRect.set(frameRect);
+                    if (topBarFraction != 0 || bottomBarFraction != 0) {
+                        topBarFraction = bottomBarFraction = 0;
+                        invalidateAll();
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            Logger.printException(() -> "Shorts ambient colors onPreDraw failure", ex);
+        }
+        return true;
+    };
+
+    private static boolean isSettled() {
+        return SystemClock.uptimeMillis() - movedTime >= SETTLE_MS;
+    }
+
     static void setOpen(boolean isOpen) {
         open = isOpen && Settings.INTERFACE_AMBIENT_COLORS.get();
         handler.removeCallbacks(tickRunnable);
@@ -102,6 +135,11 @@ final class ShortsAmbientColors {
         } else {
             hasColors = false;
             videoRef = new WeakReference<>(null);
+            View observed = observedRef.get();
+            if (observed != null && observed.getViewTreeObserver().isAlive()) {
+                observed.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
+            }
+            observedRef = new WeakReference<>(null);
             invalidateAll();
         }
     }
@@ -126,14 +164,29 @@ final class ShortsAmbientColors {
                     // The bars of the video before are not those of this one.
                     topBarFraction = bottomBarFraction = 0;
                 }
+                if (decor != observedRef.get() && decor.getViewTreeObserver().isAlive()) {
+                    decor.getViewTreeObserver().addOnPreDrawListener(preDrawListener);
+                    observedRef = new WeakReference<>(decor);
+                }
                 if (video != null) {
                     int[] location = new int[2];
                     video.getLocationInWindow(location);
-                    videoRect.set(location[0], location[1],
+                    Rect rect = new Rect(location[0], location[1],
                             location[0] + video.getWidth(), location[1] + video.getHeight());
+                    if (!rect.equals(videoRect)) {
+                        movedTime = SystemClock.uptimeMillis();
+                        videoRect.set(rect);
+                    }
+                    // The app sets some of these backgrounds again.
+                    for (View parent = video; parent != null;
+                         parent = parent.getParent() instanceof View view ? view : null) {
+                        wrapBackground(parent);
+                    }
                     if (ticks++ % 5 == 0) wrapBackgrounds(decor, decor.getWidth() / 2, 0);
+                    wrapStatusBarScrims(decor);
                     addVideoOverlay(video);
-                    if (!captureInFlight) capture(video);
+                    // A Short that is still moving is read once it stopped.
+                    if (!captureInFlight && isSettled()) capture(video);
                 }
                 if (!loggedSetup) {
                     loggedSetup = true;
@@ -186,20 +239,78 @@ final class ShortsAmbientColors {
      */
     private static void wrapBackgrounds(View view, int minWidth, int depth) {
         if (depth > 40 || view.getVisibility() != View.VISIBLE || view.getWidth() < minWidth) return;
-        Drawable background = view.getBackground();
-        if (background instanceof ColorDrawable color && !(background instanceof BarLight)) {
-            final int value = color.getColor();
-            if (Color.alpha(value) == 255 && Color.red(value) <= MAX_DARK_CHANNEL
-                    && Color.green(value) <= MAX_DARK_CHANNEL && Color.blue(value) <= MAX_DARK_CHANNEL
-                    && reachesOutsideVideo(view)) {
-                view.setBackground(new BarLight(view, color));
-                wrapped.put(view, Boolean.TRUE);
-            }
-        }
+        wrapBackground(view);
         if (view instanceof ViewGroup group) {
             for (int i = 0, count = group.getChildCount(); i < count; i++) {
                 wrapBackgrounds(group.getChildAt(i), minWidth, depth + 1);
             }
+        }
+    }
+
+    private static void wrapBackground(View view) {
+        if (view.getWidth() < videoRect.width() / 2) return;
+        Drawable background = view.getBackground();
+        if (background instanceof ColorDrawable color && isDark(color) && !(background instanceof BarLight)
+                && reachesOutsideVideo(view)) {
+            view.setBackground(new BarLight(view, color));
+            wrapped.put(view, Boolean.TRUE);
+        }
+    }
+
+    private static boolean isDark(ColorDrawable color) {
+        final int value = color.getColor();
+        return Color.alpha(value) == 255 && Color.red(value) <= MAX_DARK_CHANNEL
+                && Color.green(value) <= MAX_DARK_CHANNEL && Color.blue(value) <= MAX_DARK_CHANNEL;
+    }
+
+    /** @return If the background is drawn with the glow of the Shorts. */
+    static boolean isShortsLight(@Nullable Drawable background) {
+        return background instanceof BarLight;
+    }
+
+    private static int toolbarContainerId = -1;
+    private static final Map<Class<?>, List<java.lang.reflect.Field>> scrimFields = new java.util.HashMap<>();
+
+    /**
+     * The top bar of the Shorts draws the status bar with a dark color of its own, which is not its
+     * background. It is drawn with the glow over it.
+     */
+    private static void wrapStatusBarScrims(View decor) {
+        if (toolbarContainerId == -1) {
+            toolbarContainerId = app.morphe.extension.shared.ResourceUtils.getIdentifier(
+                    app.morphe.extension.shared.ResourceType.ID, "toolbar_container");
+        }
+        if (toolbarContainerId == 0) return;
+        View container = decor.findViewById(toolbarContainerId);
+        if (container == null) return;
+        try {
+            List<java.lang.reflect.Field> fields = scrimFields.get(container.getClass());
+            if (fields == null) {
+                fields = new ArrayList<>();
+                for (Class<?> type = container.getClass(); type != null && type != ViewGroup.class;
+                     type = type.getSuperclass()) {
+                    for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                        if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                                || !Drawable.class.isAssignableFrom(field.getType())) continue;
+                        field.setAccessible(true);
+                        fields.add(field);
+                    }
+                }
+                scrimFields.put(container.getClass(), fields);
+            }
+            for (java.lang.reflect.Field field : fields) {
+                if (field.get(container) instanceof ColorDrawable color && color != container.getBackground()
+                        && !(color instanceof BarLight) && isDark(color)) {
+                    BarLight light = new BarLight(container, color);
+                    light.setBounds(color.getBounds());
+                    light.setCallback(container);
+                    field.set(container, light);
+                    wrapped.put(container, Boolean.TRUE);
+                    Logger.printDebug(() -> "Shorts ambient colors status bar scrim: " + field.getName());
+                }
+            }
+        } catch (Exception ex) {
+            Logger.printDebug(() -> "Shorts ambient colors: scrims not readable", ex);
         }
     }
 
@@ -318,12 +429,14 @@ final class ShortsAmbientColors {
      * @return If the glow is still fading.
      */
     private static boolean drawBars(Canvas canvas, Paint paint, Rect bounds, int viewWindowX, int viewWindowY,
-                                    int windowBottom) {
+                                    int windowBottom, int videoTop, int videoBottom) {
         final float fraction = fraction();
         final int top = mix(fromTop, toTop, fraction);
         final int bottom = mix(fromBottom, toBottom, fraction);
-        final int pictureTop = videoRect.top + Math.round(videoRect.height() * topBarFraction);
-        final int pictureBottom = videoRect.bottom - Math.round(videoRect.height() * bottomBarFraction);
+        final boolean settled = isSettled();
+        final int height = videoBottom - videoTop;
+        final int pictureTop = videoTop + (settled ? Math.round(height * topBarFraction) : 0);
+        final int pictureBottom = videoBottom - (settled ? Math.round(height * bottomBarFraction) : 0);
 
         canvas.save();
         canvas.clipRect(bounds);
@@ -358,9 +471,10 @@ final class ShortsAmbientColors {
         public void draw(@NonNull Canvas canvas) {
             View video = videoRef.get();
             if (video == null || !isActive() || video != ShortsAmbientColors.videoRef.get()) return;
-            if (topBarFraction == 0 && bottomBarFraction == 0) return;
+            if ((topBarFraction == 0 && bottomBarFraction == 0) || !isSettled()) return;
             video.getLocationInWindow(location);
-            if (drawBars(canvas, paint, getBounds(), location[0], location[1], video.getRootView().getHeight())) {
+            if (drawBars(canvas, paint, getBounds(), location[0], location[1], video.getRootView().getHeight(),
+                    location[1], location[1] + video.getHeight())) {
                 invalidateSelf();
             }
         }
@@ -480,7 +594,8 @@ final class ShortsAmbientColors {
             View view = viewRef.get();
             if (view == null || !isActive()) return;
             view.getLocationInWindow(location);
-            if (drawBars(canvas, paint, bounds, location[0], location[1], view.getRootView().getHeight())) {
+            if (drawBars(canvas, paint, bounds, location[0], location[1], view.getRootView().getHeight(),
+                    videoRect.top, videoRect.bottom)) {
                 invalidateSelf();
             }
         }
