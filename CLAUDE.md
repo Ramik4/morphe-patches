@@ -211,6 +211,15 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ambient colors status bar scrim:"); her karede video konumu izleniyor, hareket ederken ve duruştan 350 ms sonrasına kadar
   bant ışığı çizilmiyor ve örnek alınmıyor. Sayfa: ışıksız çizilmiş sarmalayıcılar (`drewUnlit`) renk gelince yeniden çiziliyor.
   Test APK yt-morphe run 46422796477 (#182).
+- Test #182: kaydırmada binme daha iyi (kalabilir). Shorts durum çubuğu ve alt şerit hâlâ 0x0f0f0f; soğuk açılışta üst kısım
+  (0-315 px) hâlâ ışıksız. Log: "status bar scrim" satırı yok; alt şeridi cam çubuk kendisi boyuyor
+  (`GlassCapsuleDrawable` STYLE_DARK_PLAYER `drawColor(darkPlayerBarColor)`).
+- **Commit `79ad4871d`:** `GlassCapsuleDrawable.Host.drawDarkPlayerBar` (varsayılan drawColor), YouTube host'u ardından
+  `ShortsAmbientColors.drawBarGlow` çağırıyor. Shorts: `appbar_layout`/`toolbar_container`'ın Drawable tipindeki tüm alanları
+  (arka plan hariç, ör. AppBarLayout status bar foreground) `ScrimLight` ile sarılıyor (katman + SRC_ATOP ışık); log "Shorts
+  ambient colors bar drawable:". Sayfa: AppBarLayout'un Drawable alanları `ToolbarLight` ile (arka planı değil, YouTube kendi
+  türüne çevirebilir), ışıksız çizildiyse renk gelince yeniden; log "Page ambient colors app bar drawable:". Tahmin: üstteki
+  0x0f bant AppBarLayout'un status bar foreground'u. Test APK yt-morphe run 46485207850 (#183).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
