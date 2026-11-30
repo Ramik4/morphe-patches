@@ -422,6 +422,63 @@ public final class PageAmbientColors {
     }
 
     /**
+     * For the debug log: the views drawn at a point of the window, in the order they are drawn,
+     * and the color the screen shows there.
+     */
+    @SuppressLint("NewApi")
+    static void probe(String label, int x, int y) {
+        try {
+            Activity activity = Utils.getActivity();
+            if (activity == null) return;
+            Window window = activity.getWindow();
+            View decor = window.getDecorView();
+            List<String> found = new ArrayList<>();
+            probe(decor, x, y, found, 0);
+            Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(window, new Rect(x, y, x + 1, y + 1), bitmap, result -> {
+                final String shown = result == PixelCopy.SUCCESS ? Integer.toHexString(bitmap.getPixel(0, 0)) : "?";
+                bitmap.recycle();
+                Logger.printDebug(() -> "Page ambient colors probe " + label + " " + x + "," + y
+                        + " screen: " + shown + " views: " + found);
+            }, handler);
+        } catch (Exception ex) {
+            Logger.printException(() -> "Page ambient colors probe failure", ex);
+        }
+    }
+
+    private static void probe(View view, int x, int y, List<String> found, int depth) {
+        if (found.size() >= 60 || view.getVisibility() != View.VISIBLE) return;
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        if (x < location[0] || x >= location[0] + view.getWidth()
+                || y < location[1] || y >= location[1] + view.getHeight()) {
+            return;
+        }
+        Drawable background = view.getBackground();
+        String entry = depth + ":" + view.getClass().getSimpleName() + "/" + PageLight.idName(view);
+        if (view.getAlpha() < 1f) entry += " a" + view.getAlpha();
+        if (background != null) {
+            entry += " " + background.getClass().getSimpleName() + "/" + PageLight.colorOf(background);
+            if (background instanceof Overlay overlay) {
+                Drawable original = overlay.original();
+                entry += "(" + (original == null ? null : original.getClass().getSimpleName() + "/"
+                        + PageLight.colorOf(original)) + (overlay.drewUnlit() ? " unlit" : "") + ")";
+            }
+        } else if (view.willNotDraw() && !(view instanceof SurfaceView)) {
+            // Draws nothing of its own, only its children.
+            entry = null;
+        } else if (!(view instanceof ViewGroup)) {
+            entry += " draws";
+        }
+        if (entry != null) found.add(entry);
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                probe(group.getChildAt(i), x, y, found, depth + 1);
+            }
+        }
+    }
+
+    /**
      * For the debug log: what is drawn above and below a Short, whose bars could take its colors.
      */
     private static void logShortsBars() {
@@ -1051,6 +1108,15 @@ public final class PageAmbientColors {
                 listen(true);
                 if (isCurrent()) clearPageBackgrounds();
                 handler.postDelayed(clearRunnable, CLEAR_DELAY_MS);
+                handler.postDelayed(() -> {
+                    View shown = rootRef.get();
+                    if (shown == null || !isCurrent() || !shown.isShown()) return;
+                    final int x = shown.getWidth() / 2;
+                    final int statusBar = shown.getRootView().getRootWindowInsets() == null ? 40
+                            : shown.getRootView().getRootWindowInsets().getSystemWindowInsetTop() / 2;
+                    probe(this.page + " status bar", x, statusBar);
+                    probe(this.page + " top bar", x, statusBar * 2 + Math.round(40 * shown.getResources().getDisplayMetrics().density));
+                }, 3000);
                 for (long delay : page == Page.CHANNEL ? CHANNEL_SAMPLES_MS : FIRST_SAMPLES_MS) {
                     handler.postDelayed(() -> {
                         if (this.page == page) sample();

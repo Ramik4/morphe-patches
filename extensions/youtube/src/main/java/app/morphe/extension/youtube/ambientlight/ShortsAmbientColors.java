@@ -64,7 +64,7 @@ public final class ShortsAmbientColors {
     private static final float EDGE_FRACTION = 0.18f;
     /** The strength of the glow next to the video, and at the edge of the screen. */
     private static final int ALPHA_NEAR = 0xD0;
-    private static final int ALPHA_FAR = 0x58;
+    private static final int ALPHA_FAR = 0x90;
     /** A black background this dark is one the glow is drawn over. */
     private static final int MAX_DARK_CHANNEL = 0x20;
 
@@ -190,6 +190,17 @@ public final class ShortsAmbientColors {
                 }
                 if (!loggedSetup) {
                     loggedSetup = true;
+                    final View probed = decor;
+                    handler.postDelayed(() -> {
+                        if (!open) return;
+                        final int x = probed.getWidth() / 2;
+                        PageAmbientColors.probe("Shorts status bar", x, Math.max(1, videoRect.top / 2));
+                        // Beside the capsule of the navigation bar, where only the bar is.
+                        PageAmbientColors.probe("Shorts navigation bar", 4, probed.getHeight() - 4);
+                        Logger.printDebug(() -> "Shorts ambient colors state: active " + isActive() + " video " + videoRect
+                                + " bars " + topBarFraction + "/" + bottomBarFraction + " colors "
+                                + Integer.toHexString(toTop) + "/" + Integer.toHexString(toBottom));
+                    }, 2500);
                     final View found = video;
                     List<String> backgrounds = new ArrayList<>();
                     for (View view : wrapped.keySet()) {
