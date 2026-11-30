@@ -32,6 +32,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.support.v7.widget.RecyclerView;
 import android.view.PixelCopy;
+import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -57,6 +59,7 @@ import app.morphe.extension.shared.theme.ThemeUtils;
 import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.shared.NavigationBar;
 import app.morphe.extension.youtube.shared.PlayerType;
+import app.morphe.extension.youtube.shared.ShortsPlayerState;
 
 /**
  * Spreads a glow of the main color of the images of a page from its top, as the You tab does
@@ -165,7 +168,8 @@ public final class PageAmbientColors {
         for (Class<?> type = view.getClass(); type != null && type != ViewGroup.class; type = type.getSuperclass()) {
             String name = type.getSimpleName();
             if (name.contains("CoordinatorLayout") || name.contains("CollapsingToolbarLayout")
-                    || name.contains("AppBarLayout")) {
+                    || name.contains("AppBarLayout") || name.contains("DrawerLayout")
+                    || name.contains("ScrimInsets") || name.contains("Insets")) {
                 candidate = true;
                 break;
             }
@@ -240,6 +244,124 @@ public final class PageAmbientColors {
         }
     }
 
+    /** Backgrounds above the page, as under the status bar, that show the glow around the page. */
+    private static final Map<View, Boolean> aroundViews = new WeakHashMap<>();
+    private static WeakReference<View> loggedBandRef = new WeakReference<>(null);
+
+    private static void setOutsidePage(Drawable overlay) {
+        if (overlay instanceof ColorLight color) {
+            color.outsidePage = true;
+        } else if (overlay instanceof ToolbarLight toolbar) {
+            toolbar.outsidePage = true;
+        }
+    }
+
+    /**
+     * The views above the top of the page, as a container that fills the status bar with the page
+     * color, show the glow there over their background.
+     */
+    private static void glowAroundPage(View root) {
+        root.getLocationInWindow(bandLocation);
+        final int pageTop = bandLocation[1];
+        View window = root.getRootView();
+        if (pageTop > 0) {
+            glowAroundPage(window, root, pageTop, root.getWidth() / 2, ThemeUtils.getAppBackgroundColor(), 0);
+        }
+        if (loggedBandRef.get() != root) {
+            loggedBandRef = new WeakReference<>(root);
+            final int band = Math.max(pageTop, Math.round(24 * root.getResources().getDisplayMetrics().density));
+            List<String> found = new ArrayList<>();
+            collectBand(window, 0, band, found, 0);
+            Logger.printDebug(() -> "Page ambient colors status bar band: page top " + pageTop + " views: " + found);
+        }
+    }
+
+    private static final int[] bandLocation = new int[2];
+
+    private static void glowAroundPage(View view, View root, int pageTop, int minWidth, int pageColor, int depth) {
+        if (view == root || depth > 30 || view.getVisibility() != View.VISIBLE) return;
+        view.getLocationInWindow(bandLocation);
+        if (bandLocation[1] >= pageTop) return;
+        if (view.getWidth() >= minWidth) {
+            if (view instanceof ViewGroup) hideStatusBarScrims(view);
+            Drawable background = view.getBackground();
+            // The window background is done by updateStatusBar.
+            if (background != null && depth > 0 && !(background instanceof Overlay)
+                    && !(background instanceof PageLight)) {
+                Drawable overlay = PageLight.overlayFor(view, background, pageColor, false);
+                if (overlay != null) {
+                    setOutsidePage(overlay);
+                    view.setBackground(overlay);
+                    aroundViews.put(view, Boolean.TRUE);
+                }
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                glowAroundPage(group.getChildAt(i), root, pageTop, minWidth, pageColor, depth + 1);
+            }
+        }
+    }
+
+    /** Those the app gave a background again are drawn with the glow again. */
+    private static void rewrapAroundViews(View root) {
+        for (View view : aroundViews.keySet()) {
+            if (view == null || view == root || isInside(view, root)) continue;
+            Drawable background = view.getBackground();
+            if (background == null || background instanceof Overlay) continue;
+            Drawable overlay = PageLight.overlayFor(view, background, ThemeUtils.getAppBackgroundColor(), false);
+            if (overlay != null) {
+                setOutsidePage(overlay);
+                view.setBackground(overlay);
+            }
+        }
+    }
+
+    /** For the debug log: the views with a background, or a video, between the window positions given. */
+    private static void collectBand(View view, int top, int bottom, List<String> found, int depth) {
+        if (depth > 40 || found.size() >= 40 || view.getVisibility() != View.VISIBLE) return;
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        if (location[1] >= bottom || location[1] + view.getHeight() <= top) return;
+        Drawable background = view.getBackground();
+        final boolean video = view instanceof SurfaceView || view instanceof TextureView;
+        if (background != null || video) {
+            found.add(depth + ":" + view.getClass().getSimpleName() + "/" + PageLight.idName(view)
+                    + " y" + location[1] + " " + view.getWidth() + "x" + view.getHeight()
+                    + (background == null ? "" : " " + background.getClass().getSimpleName()
+                    + "/" + PageLight.colorOf(background)));
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                collectBand(group.getChildAt(i), top, bottom, found, depth + 1);
+            }
+        }
+    }
+
+    /**
+     * For the debug log: what is drawn above and below a Short, whose bars could take its colors.
+     */
+    private static void logShortsBars() {
+        try {
+            if (!ShortsPlayerState.isOpen()) return;
+            Activity activity = Utils.getActivity();
+            if (activity == null) return;
+            Window window = activity.getWindow();
+            View decor = window.getDecorView();
+            final int height = decor.getHeight();
+            List<String> top = new ArrayList<>();
+            List<String> bottom = new ArrayList<>();
+            collectBand(decor, 0, height / 6, top, 0);
+            collectBand(decor, height - height / 6, height, bottom, 0);
+            Logger.printDebug(() -> "Page ambient colors Shorts status bar: "
+                    + Integer.toHexString(window.getStatusBarColor()) + " navigation bar: "
+                    + Integer.toHexString(window.getNavigationBarColor()) + " top: " + top);
+            Logger.printDebug(() -> "Page ambient colors Shorts bottom: " + bottom);
+        } catch (Exception ex) {
+            Logger.printException(() -> "Page ambient colors logShortsBars failure", ex);
+        }
+    }
+
     /** The colors of the page shown last, which a new page starts with. */
     private static boolean hasSeedColors;
     private static int seedPrimary, seedAccent;
@@ -285,6 +407,11 @@ public final class PageAmbientColors {
     private static boolean navigatingAway;
 
     static {
+        ShortsPlayerState.getOnChange().addObserver(open -> {
+            if (open && Settings.INTERFACE_AMBIENT_COLORS.get()) {
+                handler.postDelayed(PageAmbientColors::logShortsBars, 1500);
+            }
+        });
         NavigationBar.addOnNavigationButtonChangedListener(button -> Utils.runOnMainThread(() -> {
             final boolean away = button != NavigationBar.NavigationButton.HOME
                     && button != NavigationBar.NavigationButton.SUBSCRIPTIONS;
@@ -859,6 +986,7 @@ public final class PageAmbientColors {
                 View root = rootRef.get();
                 if (root == null || !isLit() || !isCurrent() || !root.isShown()) return true;
                 updateStatusBar(true);
+                rewrapAroundViews(root);
                 for (View view : overlayViews.keySet()) {
                     if (view == null) continue;
                     Drawable background = view.getBackground();
@@ -913,6 +1041,7 @@ public final class PageAmbientColors {
                 List<String> wrapped = loggedBackgrounds ? null : new ArrayList<>();
                 clearPageBackgrounds(root, root, root.getWidth() / 2, ThemeUtils.getAppBackgroundColor(),
                         kept, wrapped, 0);
+                if (isCurrent()) glowAroundPage(root);
                 if (kept != null) {
                     loggedBackgrounds = true;
                     Logger.printDebug(() -> "Page ambient colors glow over: " + wrapped + " kept backgrounds: " + kept);
@@ -1014,7 +1143,7 @@ public final class PageAmbientColors {
         }
 
         @Nullable
-        private static String colorOf(Drawable background) {
+        static String colorOf(Drawable background) {
             Integer color = solidColor(background);
             return color == null ? null : Integer.toHexString(color);
         }
@@ -1036,7 +1165,7 @@ public final class PageAmbientColors {
          *         A transparent color is of the page too, as the app can fill it later.
          */
         @Nullable
-        private static Drawable overlayFor(View view, Drawable background, int pageColor, boolean always) {
+        static Drawable overlayFor(View view, Drawable background, int pageColor, boolean always) {
             if (background instanceof ColorDrawable color) {
                 final int value = color.getColor();
                 if (always || Color.alpha(value) == 0 || distance(value, pageColor) <= 12) {
@@ -1101,8 +1230,8 @@ public final class PageAmbientColors {
                 shaderWidth = width;
                 shaderHeight = height;
                 shaderDark = dark;
-                // With the light of the corner, about 80% at the top.
-                final int strength = dark ? 0xA8 : 0x9A;
+                // With the light of the corner, about 85% at the top.
+                final int strength = dark ? 0xB8 : 0xA8;
                 // An eased fall off, so that the glow has no visible end.
                 // A long and soft fall off over most of the screen, with the same strength at the top.
                 verticalPaint.setShader(new LinearGradient(0, 0, 0, reach,
@@ -1118,7 +1247,7 @@ public final class PageAmbientColors {
                 float cornerX = width * 0.08f;
                 float cornerRadius = Math.max(width * 0.9f, reach * 0.7f);
                 RadialGradient corner = new RadialGradient(cornerX, 0, cornerRadius,
-                        new int[]{withAlpha(bright, 0x60), withAlpha(bright, 0x24), withAlpha(bright, 0)},
+                        new int[]{withAlpha(bright, 0x70), withAlpha(bright, 0x2A), withAlpha(bright, 0)},
                         new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
                 corner.setLocalMatrix(verticalScale(cornerX, 0, Math.min(1f, reach * 0.85f / cornerRadius)));
                 cornerPaint.setShader(corner);
@@ -1467,10 +1596,26 @@ public final class PageAmbientColors {
             root.getLocationInWindow(pageLocation);
             final int left = pageLocation[0] - overlayLocation[0];
             final int top = pageLocation[1] - overlayLocation[1];
+            if (opaque) {
+                canvas.save();
+                canvas.clipOutRect(left, top, left + root.getWidth(), top + root.getHeight());
+                drawOverlay(canvas, view, original, bounds, true, false);
+                canvas.restore();
+                return;
+            }
+            if (original == null) return;
+            // The background is still drawn under the page, which can have none of its own.
+            final int alpha = original instanceof ColorDrawable color
+                    ? Color.alpha(color.getColor()) * color.getAlpha() / 255 : -1;
+            if (alpha == 0) return;
+            final int layer = alpha == 255 ? -1
+                    : canvas.saveLayer(bounds.left, bounds.top, bounds.right, bounds.bottom, null);
+            original.draw(canvas);
             canvas.save();
             canvas.clipOutRect(left, top, left + root.getWidth(), top + root.getHeight());
-            drawOverlay(canvas, view, original, bounds, opaque, false);
+            light.drawGlow(canvas, bounds, overlayLocation[0], overlayLocation[1], false, alpha != 255);
             canvas.restore();
+            if (layer >= 0) canvas.restoreToCount(layer);
             return;
         }
         if (opaque) {
@@ -1512,6 +1657,7 @@ public final class PageAmbientColors {
         @Nullable
         private ColorDrawable original;
         final boolean opaque;
+        boolean outsidePage;
 
         ColorLight(View view, ColorDrawable background, boolean opaque) {
             super(background.getColor());
@@ -1534,7 +1680,7 @@ public final class PageAmbientColors {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            drawOverlay(canvas, viewRef.get(), original, getBounds(), opaque);
+            drawOverlay(canvas, viewRef.get(), original, getBounds(), opaque, outsidePage);
         }
 
         @Override
