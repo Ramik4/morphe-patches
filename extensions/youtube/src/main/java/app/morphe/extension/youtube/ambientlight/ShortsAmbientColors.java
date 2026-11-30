@@ -86,6 +86,12 @@ public final class ShortsAmbientColors {
     /** The black bars of the video itself, of its height, which the glow is drawn over. */
     private static float topBarFraction, bottomBarFraction;
     private static final Map<View, Drawable> videoOverlays = new WeakHashMap<>();
+    /** The glass navigation bar over the Shorts, which draws the glow around its capsule. */
+    private static WeakReference<View> glowBarRef = new WeakReference<>(null);
+    /** The window, whose overlay draws the status bar over everything the app draws there. */
+    private static WeakReference<View> statusBarDecorRef = new WeakReference<>(null);
+    @Nullable
+    private static StatusBarLight statusBarLight;
     private static boolean hasColors;
     private static int fromTop, fromBottom, toTop, toBottom;
     private static long fadeStart;
@@ -184,6 +190,7 @@ public final class ShortsAmbientColors {
                     }
                     if (ticks++ % 5 == 0) wrapBackgrounds(decor, decor.getWidth() / 2, 0);
                     wrapStatusBarScrims(decor);
+                    addStatusBarOverlay(decor);
                     addVideoOverlay(video);
                     // A Short that is still moving is read once it stopped.
                     if (!captureInFlight && isSettled()) capture(video);
@@ -346,6 +353,8 @@ public final class ShortsAmbientColors {
      */
     public static void drawBarGlow(View bar, Canvas canvas, Rect bounds) {
         try {
+            // Drawn again when the colors come, as the bar is otherwise not drawn again.
+            if (glowBarRef.get() != bar) glowBarRef = new WeakReference<>(bar);
             if (!isActive()) return;
             int[] location = new int[2];
             bar.getLocationInWindow(location);
@@ -619,6 +628,67 @@ public final class ShortsAmbientColors {
         return fraction < 1f;
     }
 
+    /**
+     * The status bar is filled with a dark color by the top bar of the Shorts, which is not one of
+     * the backgrounds the glow is drawn over. The overlay of the window is drawn after all its views.
+     */
+    private static void addStatusBarOverlay(View decor) {
+        if (statusBarDecorRef.get() != decor || statusBarLight == null) {
+            View previous = statusBarDecorRef.get();
+            if (previous != null && statusBarLight != null) previous.getOverlay().remove(statusBarLight);
+            statusBarLight = new StatusBarLight(decor);
+            decor.getOverlay().add(statusBarLight);
+            statusBarDecorRef = new WeakReference<>(decor);
+        }
+        if (statusBarLight.getBounds().width() != decor.getWidth()
+                || statusBarLight.getBounds().height() != decor.getHeight()) {
+            statusBarLight.setBounds(0, 0, decor.getWidth(), decor.getHeight());
+        }
+    }
+
+    /** The status bar, black with the glow of the top of the video. */
+    private static final class StatusBarLight extends Drawable {
+        private final WeakReference<View> decorRef;
+        private final Paint paint = new Paint(Paint.DITHER_FLAG);
+
+        StatusBarLight(View decor) {
+            decorRef = new WeakReference<>(decor);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            View decor = decorRef.get();
+            if (decor == null || !isActive()) return;
+            android.view.WindowInsets insets = decor.getRootWindowInsets();
+            // No status bar, as in fullscreen.
+            final int inset = insets == null ? 0 : insets.getSystemWindowInsetTop();
+            if (inset <= 0) return;
+            Rect bounds = getBounds();
+            final float fraction = fraction();
+            final int top = mix(fromTop, toTop, fraction);
+            paint.setShader(null);
+            paint.setColor(Color.BLACK);
+            canvas.drawRect(bounds.left, 0, bounds.right, inset, paint);
+            paint.setShader(new LinearGradient(0, inset, 0, 0,
+                    withAlpha(top, ALPHA_NEAR), withAlpha(top, ALPHA_FAR), Shader.TileMode.CLAMP));
+            canvas.drawRect(bounds.left, 0, bounds.right, inset, paint);
+            if (fraction < 1f) invalidateSelf();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
     /** The glow over the black bars of the video. */
     private static final class VideoBarsLight extends Drawable {
         private final WeakReference<View> videoRef;
@@ -711,6 +781,9 @@ public final class ShortsAmbientColors {
         for (Drawable overlay : videoOverlays.values()) {
             if (overlay != null) overlay.invalidateSelf();
         }
+        if (statusBarLight != null) statusBarLight.invalidateSelf();
+        View bar = glowBarRef.get();
+        if (bar != null) bar.invalidate();
     }
 
     private static int mix(int from, int to, float fraction) {
