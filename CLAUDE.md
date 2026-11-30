@@ -220,6 +220,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ambient colors bar drawable:". Sayfa: AppBarLayout'un Drawable alanları `ToolbarLight` ile (arka planı değil, YouTube kendi
   türüne çevirebilir), ışıksız çizildiyse renk gelince yeniden; log "Page ambient colors app bar drawable:". Tahmin: üstteki
   0x0f bant AppBarLayout'un status bar foreground'u. Test APK yt-morphe run 46485207850 (#183).
+- Test #183: çökme yok, iki sorun da sürüyor. Log: AppBarLayout'ta Drawable tipli alan yok (tahmin tutmadı), Shorts'ta yalnızca
+  `MainCollapsingToolbarLayout.h` (ColorDrawable) sarıldı. Durum çubuğu bandını kimin boyadığı hâlâ bilinmiyor.
+- **Commit `b7a7d1a71`:** teşhis: `PageAmbientColors.probe` bir noktadaki görünümleri çizim sırasıyla (arka plan, sarmalayıcının
+  aslı, "unlit") ve PixelCopy ile ekrandaki rengi yazıyor: sayfa ışıklandıktan 3 sn sonra durum çubuğu ve üst çubuk, Shorts
+  açıldıktan 2,5 sn sonra durum çubuğu ve alt çubuk; "Shorts ambient colors state:". Shorts ışığı ekran kenarında 0x58→0x90.
+  Test APK yt-morphe run 46513172841 (#184). Litho yol logları bu iş için gerekmiyor (kullanıcıya söylendi).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
