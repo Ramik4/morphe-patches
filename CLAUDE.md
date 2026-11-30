@@ -175,6 +175,14 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   CollapsingToolbarLayout/AppBarLayout'un arka plan dışındaki sayfa renginde ColorDrawable alanları (durum çubuğu
   dolgusu) alfa 0. Debug log: "Page ambient colors status bar:", "Page ambient colors scrims of". Test APK run
   46309874700 (#178).
+- Test #178: Siz'e geçişte ilk karede keskin kesik sürüyor (ayar kapalıyken de var mı sorulacak), kanal durum çubuğu hâlâ siyah
+  (ekran görüntüsünde saf siyah, ışık y≈147'den başlıyor), log dosyası gelmedi. İstek: üstte ~%85; Shorts üst/alt çubukları.
+- **Commit `c4080d7ef`** (yeni oturum dalı **`claude/ambient-colors-continuation-cbu5ph`**, `7d647da80` üzerinde): dikey 0xB8 + köşe
+  0x70 (~%85); sayfanın üstünden yukarıda kalan görünümlerin (ataları, kardeşleri) sayfa renginde arka planları sarılıyor,
+  ışık yalnızca sayfanın dışında (`outsidePage`, asıl arka plan sayfanın altında da çiziliyor); scrim adaylarına DrawerLayout/
+  Insets eklendi. Debug log: "Page ambient colors status bar band:" (durum çubuğu bandındaki görünümler), Shorts açılınca
+  "Page ambient colors Shorts status bar:/bottom:" (Shorts çubukları için teşhis, henüz ışık yok). Test APK yt-morphe run
+  46353420291 (#179).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
