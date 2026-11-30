@@ -193,6 +193,15 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   alt kenar rengi; pencere genişliğinde siyah arka planlar (`BarLight`, ColorDrawable alt sınıfı) videonun üstünde/altında
   videodan uzaklaştıkça azalan ışık (0xD0→0x58), alt çubuğun arkası dahil. Debug log: "Shorts ambient colors video:".
   Test APK yt-morphe run 46365943229 (#180).
+- Test #180: durum çubuğu onaylandı (ana sayfa ve kanal). Sorunlar: kanal rengi önceki sayfada takılıyor (log: kanalda hiç
+  örnek alınmıyor; `channelScrolled` pencerenin her kaydırma olayıyla, yüklenirken de, açılıyordu), açılışta kısa süre karışık
+  renkler (araç çubuğu ışıksız), Shorts'ta video yüzeyi tüm alanı kaplıyor (`SurfaceView 0,147-1260,2590`): siyah bantlar
+  videonun içinde, yalnızca durum çubuğu ve alt çubuk arkası renkleniyordu.
+- **Commit `6e825113a`:** kanal kaydırması banner'dan (sayfa genişliğinin %90'ı geniş en büyük ImageView) anlaşılıyor, ilk
+  konumundan yukarı kaydıysa veya listeden çıktıysa örnek yok; kanalda örnekler 14 sn'ye kadar (`CHANNEL_SAMPLES_MS`).
+  onPreDraw'da araç çubuğu sarılmamışsa sarılıyor. Shorts: 24x96 örnekte videonun kendi siyah satırları (her kanal ≤18)
+  bulunuyor, renk resmin kenarından; ışık video yüzeyinin `ViewOverlay`'ine (`VideoBarsLight`) ve arkadaki siyah
+  arka planlara aynı pencere koordinatlarında çiziliyor. Test APK yt-morphe run 46374722381 (#181).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
