@@ -226,6 +226,13 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   aslı, "unlit") ve PixelCopy ile ekrandaki rengi yazıyor: sayfa ışıklandıktan 3 sn sonra durum çubuğu ve üst çubuk, Shorts
   açıldıktan 2,5 sn sonra durum çubuğu ve alt çubuk; "Shorts ambient colors state:". Shorts ışığı ekran kenarında 0x58→0x90.
   Test APK yt-morphe run 46513172841 (#184). Litho yol logları bu iş için gerekmiyor (kullanıcıya söylendi).
+- Test #184 logu (Shorts probe): durum çubuğunda en son çizilenler `toolbar_container` (CTL `h` scrim'i ScrimLight) ve
+  `global_status_bar_view` (0); ekran 0x0f0f0f, yani videonun üstündeki BarLight'lardan sonra biri koyu dolgu çiziyor (kim olduğu
+  kesinleşmedi). Alt şeritte son çizen cam çubuk (`drawDarkPlayerBar`); renkler gelince `pivot_bar` yeniden çizilmiyordu
+  (`invalidateAll` onu kapsamıyordu). Sayfa probe'ları hep ışıklı, soğuk açılış sorunu bu logda görülmedi.
+- **Commit `2eedbe6ad`:** cam çubuk `drawBarGlow`'da hatırlanıp renk değişince invalidate ediliyor; durum çubuğu bandı
+  (`getSystemWindowInsetTop`) pencerenin (decor) `ViewOverlay`'inde `StatusBarLight` ile siyah + üst renk ışığı olarak her şeyin
+  üstüne çiziliyor (yalnızca Shorts ışığı açıkken). Test APK yt-morphe run 46522480721 (#185).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
