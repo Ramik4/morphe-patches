@@ -77,7 +77,6 @@ public final class ShortsAmbientColors {
     private static boolean open;
     private static boolean captureInFlight;
     private static int ticks;
-    private static boolean loggedSetup;
     @Nullable
     private static Bitmap readback;
 
@@ -135,7 +134,6 @@ public final class ShortsAmbientColors {
         open = isOpen && Settings.INTERFACE_AMBIENT_COLORS.get();
         handler.removeCallbacks(tickRunnable);
         if (open) {
-            loggedSetup = false;
             ticks = 0;
             handler.postDelayed(tickRunnable, 300);
         } else {
@@ -194,29 +192,6 @@ public final class ShortsAmbientColors {
                     addVideoOverlay(video);
                     // A Short that is still moving is read once it stopped.
                     if (!captureInFlight && isSettled()) capture(video);
-                }
-                if (!loggedSetup) {
-                    loggedSetup = true;
-                    final View probed = decor;
-                    handler.postDelayed(() -> {
-                        if (!open) return;
-                        final int x = probed.getWidth() / 2;
-                        PageAmbientColors.probe("Shorts status bar", x, Math.max(1, videoRect.top / 2));
-                        // Beside the capsule of the navigation bar, where only the bar is.
-                        PageAmbientColors.probe("Shorts navigation bar", 4, probed.getHeight() - 4);
-                        Logger.printDebug(() -> "Shorts ambient colors state: active " + isActive() + " video " + videoRect
-                                + " bars " + topBarFraction + "/" + bottomBarFraction + " colors "
-                                + Integer.toHexString(toTop) + "/" + Integer.toHexString(toBottom));
-                    }, 2500);
-                    final View found = video;
-                    List<String> backgrounds = new ArrayList<>();
-                    for (View view : wrapped.keySet()) {
-                        if (view != null) backgrounds.add(view.getClass().getSimpleName() + "/"
-                                + PageAmbientColors.idNameOf(view));
-                    }
-                    Logger.printDebug(() -> "Shorts ambient colors video: "
-                            + (found == null ? null : found.getClass().getSimpleName() + " " + videoRect)
-                            + " backgrounds: " + backgrounds);
                 }
             }
         } catch (Exception ex) {

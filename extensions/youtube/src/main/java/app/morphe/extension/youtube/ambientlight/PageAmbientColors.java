@@ -90,6 +90,8 @@ public final class PageAmbientColors {
 
     /** Images load after the page, so the first color is taken again a few times. */
     private static final long[] FIRST_SAMPLES_MS = {300, 900, 1800, 3200, 5000};
+    /** A channel without colors of its own yet, as with a gray avatar, stops glowing. */
+    private static final long CHANNEL_NO_COLORS_MS = 3500;
     private static final long[] CHANNEL_SAMPLES_MS = {300, 900, 1800, 3200, 5000, 7500, 10000, 14000};
     /** While a feed is scrolled, its color is taken again this often. */
     private static final long SCROLL_SAMPLE_INTERVAL_MS = 250;
@@ -293,13 +295,8 @@ public final class PageAmbientColors {
         }
     }
 
-    static String idNameOf(View view) {
-        return PageLight.idName(view);
-    }
-
     /** Backgrounds above the page, as under the status bar, that show the glow around the page. */
     private static final Map<View, Boolean> aroundViews = new WeakHashMap<>();
-    private static WeakReference<View> loggedBandRef = new WeakReference<>(null);
 
     private static void setOutsidePage(Drawable overlay) {
         if (overlay instanceof ColorLight color) {
@@ -339,13 +336,6 @@ public final class PageAmbientColors {
         }
         if (pageTop > 0) {
             glowAroundPage(window, root, pageTop, root.getWidth() / 2, ThemeUtils.getAppBackgroundColor(), 0);
-        }
-        if (loggedBandRef.get() != root) {
-            loggedBandRef = new WeakReference<>(root);
-            final int band = Math.max(pageTop, Math.round(24 * root.getResources().getDisplayMetrics().density));
-            List<String> found = new ArrayList<>();
-            collectBand(window, 0, band, found, 0);
-            Logger.printDebug(() -> "Page ambient colors status bar band: page top " + pageTop + " views: " + found);
         }
     }
 
@@ -419,108 +409,6 @@ public final class PageAmbientColors {
         }
     }
 
-    /** For the debug log: the views with a background, or a video, between the window positions given. */
-    private static void collectBand(View view, int top, int bottom, List<String> found, int depth) {
-        if (depth > 40 || found.size() >= 40 || view.getVisibility() != View.VISIBLE) return;
-        int[] location = new int[2];
-        view.getLocationInWindow(location);
-        if (location[1] >= bottom || location[1] + view.getHeight() <= top) return;
-        Drawable background = view.getBackground();
-        final boolean video = view instanceof SurfaceView || view instanceof TextureView;
-        if (background != null || video) {
-            found.add(depth + ":" + view.getClass().getSimpleName() + "/" + PageLight.idName(view)
-                    + " y" + location[1] + " " + view.getWidth() + "x" + view.getHeight()
-                    + (background == null ? "" : " " + background.getClass().getSimpleName()
-                    + "/" + PageLight.colorOf(background)));
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                collectBand(group.getChildAt(i), top, bottom, found, depth + 1);
-            }
-        }
-    }
-
-    /**
-     * For the debug log: the views drawn at a point of the window, in the order they are drawn,
-     * and the color the screen shows there.
-     */
-    @SuppressLint("NewApi")
-    static void probe(String label, int x, int y) {
-        try {
-            Activity activity = Utils.getActivity();
-            if (activity == null) return;
-            Window window = activity.getWindow();
-            View decor = window.getDecorView();
-            List<String> found = new ArrayList<>();
-            probe(decor, x, y, found, 0);
-            Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-            PixelCopy.request(window, new Rect(x, y, x + 1, y + 1), bitmap, result -> {
-                final String shown = result == PixelCopy.SUCCESS ? Integer.toHexString(bitmap.getPixel(0, 0)) : "?";
-                bitmap.recycle();
-                Logger.printDebug(() -> "Page ambient colors probe " + label + " " + x + "," + y
-                        + " screen: " + shown + " views: " + found);
-            }, handler);
-        } catch (Exception ex) {
-            Logger.printException(() -> "Page ambient colors probe failure", ex);
-        }
-    }
-
-    private static void probe(View view, int x, int y, List<String> found, int depth) {
-        if (found.size() >= 60 || view.getVisibility() != View.VISIBLE) return;
-        int[] location = new int[2];
-        view.getLocationInWindow(location);
-        if (x < location[0] || x >= location[0] + view.getWidth()
-                || y < location[1] || y >= location[1] + view.getHeight()) {
-            return;
-        }
-        Drawable background = view.getBackground();
-        String entry = depth + ":" + view.getClass().getSimpleName() + "/" + PageLight.idName(view);
-        if (view.getAlpha() < 1f) entry += " a" + view.getAlpha();
-        if (background != null) {
-            entry += " " + background.getClass().getSimpleName() + "/" + PageLight.colorOf(background);
-            if (background instanceof Overlay overlay) {
-                Drawable original = overlay.original();
-                entry += "(" + (original == null ? null : original.getClass().getSimpleName() + "/"
-                        + PageLight.colorOf(original)) + (overlay.drewUnlit() ? " unlit" : "") + ")";
-            }
-        } else if (view.willNotDraw() && !(view instanceof SurfaceView)) {
-            // Draws nothing of its own, only its children.
-            entry = null;
-        } else if (!(view instanceof ViewGroup)) {
-            entry += " draws";
-        }
-        if (entry != null) found.add(entry);
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                probe(group.getChildAt(i), x, y, found, depth + 1);
-            }
-        }
-    }
-
-    /**
-     * For the debug log: what is drawn above and below a Short, whose bars could take its colors.
-     */
-    private static void logShortsBars() {
-        try {
-            if (!ShortsPlayerState.isOpen()) return;
-            Activity activity = Utils.getActivity();
-            if (activity == null) return;
-            Window window = activity.getWindow();
-            View decor = window.getDecorView();
-            final int height = decor.getHeight();
-            List<String> top = new ArrayList<>();
-            List<String> bottom = new ArrayList<>();
-            collectBand(decor, 0, height / 6, top, 0);
-            collectBand(decor, height - height / 6, height, bottom, 0);
-            Logger.printDebug(() -> "Page ambient colors Shorts status bar: "
-                    + Integer.toHexString(window.getStatusBarColor()) + " navigation bar: "
-                    + Integer.toHexString(window.getNavigationBarColor()) + " top: " + top);
-            Logger.printDebug(() -> "Page ambient colors Shorts bottom: " + bottom);
-        } catch (Exception ex) {
-            Logger.printException(() -> "Page ambient colors logShortsBars failure", ex);
-        }
-    }
-
     /** The colors of the page shown last, which a new page starts with. */
     private static boolean hasSeedColors;
     private static int seedPrimary, seedAccent;
@@ -567,9 +455,6 @@ public final class PageAmbientColors {
 
     static {
         ShortsPlayerState.getOnChange().addObserver(open -> {
-            if (open && Settings.INTERFACE_AMBIENT_COLORS.get()) {
-                handler.postDelayed(PageAmbientColors::logShortsBars, 1500);
-            }
             if (isAvailable()) Utils.runOnMainThread(() -> ShortsAmbientColors.setOpen(open));
         });
         NavigationBar.addOnNavigationButtonChangedListener(button -> Utils.runOnMainThread(() -> {
@@ -1079,7 +964,6 @@ public final class PageAmbientColors {
         /** When the page was last set, for the first samples of a channel. */
         private long pageSetTime;
         private boolean sampledColors;
-        private static boolean coldStartProbed;
 
         private final Paint verticalPaint = new Paint(Paint.DITHER_FLAG);
         private final Paint cornerPaint = new Paint(Paint.DITHER_FLAG);
@@ -1156,35 +1040,6 @@ public final class PageAmbientColors {
                 listen(true);
                 if (isCurrent()) clearPageBackgrounds();
                 handler.postDelayed(clearRunnable, CLEAR_DELAY_MS);
-                handler.postDelayed(() -> {
-                    View shown = rootRef.get();
-                    if (shown == null || !isCurrent() || !shown.isShown()) return;
-                    final int x = shown.getWidth() / 2;
-                    final int statusBar = shown.getRootView().getRootWindowInsets() == null ? 40
-                            : shown.getRootView().getRootWindowInsets().getSystemWindowInsetTop() / 2;
-                    probe(this.page + " status bar", x, statusBar);
-                    probe(this.page + " top bar", x, statusBar * 2 + Math.round(40 * shown.getResources().getDisplayMetrics().density));
-                }, 3000);
-                if (!coldStartProbed) {
-                    // The top of the first page is at times not lit after a cold start.
-                    coldStartProbed = true;
-                    for (long delay : new long[]{500, 1500, 6000, 12000}) {
-                        handler.postDelayed(() -> {
-                            View shown = rootRef.get();
-                            if (shown == null || !shown.isShown()) return;
-                            final int width = shown.getRootView().getWidth();
-                            final int statusBar = shown.getRootView().getRootWindowInsets() == null ? 40
-                                    : shown.getRootView().getRootWindowInsets().getSystemWindowInsetTop() / 2;
-                            final int topBar = statusBar * 2 + Math.round(40 * shown.getResources().getDisplayMetrics().density);
-                            final String label = "cold start " + delay + " " + this.page + " lit " + isLit()
-                                    + " current " + isCurrent() + " colors " + hasColors;
-                            for (int x : new int[]{width / 16, width / 2, width - width / 16}) {
-                                probe(label + " status bar", x, statusBar);
-                                probe(label + " top bar", x, topBar);
-                            }
-                        }, delay);
-                    }
-                }
                 for (long delay : page == Page.CHANNEL ? CHANNEL_SAMPLES_MS : FIRST_SAMPLES_MS) {
                     handler.postDelayed(() -> {
                         if (this.page == page) sample();
@@ -1193,7 +1048,7 @@ public final class PageAmbientColors {
                 if (page == Page.CHANNEL) {
                     handler.postDelayed(() -> {
                         if (this.page == page && !sampledColors && isCurrent()) fadeOut();
-                    }, CHANNEL_SAMPLES_MS[CHANNEL_SAMPLES_MS.length - 1] + 800);
+                    }, CHANNEL_NO_COLORS_MS);
                 }
             } else {
                 listen(false);
