@@ -160,6 +160,11 @@ public final class PageAmbientColors {
     private static boolean loggedStatusBar;
     private static final Map<View, Boolean> scrimsChecked = new WeakHashMap<>();
 
+    /** A bar whose drawables the Shorts had, which can have new ones of the page color. */
+    static void checkScrimsAgain(View view) {
+        scrimsChecked.remove(view);
+    }
+
     /**
      * A CoordinatorLayout, a CollapsingToolbarLayout or an AppBarLayout can draw the status bar
      * area with a color of its own, which is not their background. That color is hidden when it

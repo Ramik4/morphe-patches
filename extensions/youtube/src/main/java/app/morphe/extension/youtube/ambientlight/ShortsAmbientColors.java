@@ -144,6 +144,7 @@ public final class ShortsAmbientColors {
                 observed.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
             }
             observedRef = new WeakReference<>(null);
+            restoreScrims();
             invalidateAll();
         }
     }
@@ -263,6 +264,8 @@ public final class ShortsAmbientColors {
 
     private static final String[] BAR_ID_NAMES = {"appbar_layout", "toolbar_container"};
     private static int[] barIds;
+    /** The bar drawables of the Shorts, which are given back once the Shorts are closed. */
+    private static final List<ScrimLight> scrimLights = new ArrayList<>();
     private static final Map<Class<?>, List<java.lang.reflect.Field>> drawableFields = new java.util.HashMap<>();
     private static final java.util.Set<String> loggedFields = new java.util.HashSet<>();
 
@@ -283,6 +286,28 @@ public final class ShortsAmbientColors {
             View bar = id == 0 ? null : decor.findViewById(id);
             if (bar != null) wrapDrawableFields(bar);
         }
+    }
+
+    /**
+     * The top bar is shared with the other pages, which hide its fills of the page color
+     * themselves, and draw their own glow.
+     */
+    private static void restoreScrims() {
+        for (ScrimLight light : scrimLights) {
+            View bar = light.viewRef.get();
+            if (bar == null) continue;
+            try {
+                if (light.field.get(bar) == light) {
+                    light.field.set(bar, light.original);
+                    light.original.setCallback(bar);
+                    PageAmbientColors.checkScrimsAgain(bar);
+                    bar.invalidate();
+                }
+            } catch (Exception ex) {
+                Logger.printDebug(() -> "Shorts ambient colors: bar drawable not restored", ex);
+            }
+        }
+        scrimLights.clear();
     }
 
     private static List<java.lang.reflect.Field> drawableFieldsOf(Class<?> viewClass) {
@@ -308,8 +333,9 @@ public final class ShortsAmbientColors {
             for (java.lang.reflect.Field field : drawableFieldsOf(bar.getClass())) {
                 if (!(field.get(bar) instanceof Drawable drawable) || drawable == bar.getBackground()
                         || drawable instanceof ScrimLight) continue;
-                ScrimLight light = new ScrimLight(bar, drawable);
+                ScrimLight light = new ScrimLight(bar, drawable, field);
                 field.set(bar, light);
+                scrimLights.add(light);
                 wrapped.put(bar, Boolean.TRUE);
                 final String name = bar.getClass().getSimpleName() + "." + field.getName() + "="
                         + drawable.getClass().getSimpleName();
@@ -350,12 +376,14 @@ public final class ShortsAmbientColors {
     private static final class ScrimLight extends Drawable implements Drawable.Callback {
         private final WeakReference<View> viewRef;
         private final Drawable original;
+        private final java.lang.reflect.Field field;
         private final Paint paint = new Paint(Paint.DITHER_FLAG);
         private final int[] location = new int[2];
 
-        ScrimLight(View view, Drawable original) {
+        ScrimLight(View view, Drawable original, java.lang.reflect.Field field) {
             viewRef = new WeakReference<>(view);
             this.original = original;
+            this.field = field;
             setBounds(original.getBounds());
             original.setCallback(this);
             setCallback(view);
