@@ -239,6 +239,13 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Commit `85f022d73`:** bannersız kanalda örnek alanı avatar (alandaki en büyük kare ImageView, genişliğin %8-45'i); soğuk açılışta
   ilk sayfa için 0,5/1,5/6/12 sn'de üç x konumunda (kenarlar ve orta) durum çubuğu/üst çubuk probe'u ("probe cold start ...").
   Test APK yt-morphe run 46611944138 (#186). Kullanıcı isteği: soğuk açılış çözülemezse kod toplanıp PR açılacak.
+- Test #186 (ekran görüntüsü: yükleme iskeleti görünürken yalnızca üst panel 0-315 px 0x0f, altı ışıklı). Log: 500 ms'de pencerede
+  her şeyden sonra çizilen tam pencere `6:FrameLayout` (ColorLight ff0f0f0f, `glowAroundPage` sarmış, `outsidePage`), 1500 ms'de
+  yok ve üst ışıklı. Bannersız kanallarda örnek alanı değişmemiş (1152 piksel): avatar ImageView değil (Litho), `findAvatar` boşa;
+  renkli avatarlarda "too little color" 7-9 (eşik 11,5), gri avatarlarda ~0-1.
+- **Commit `a42e2ab2e`:** sayfadan sonra (üstünde) çizilen sarmalayıcılara `outsidePage` verilmiyor (`isDrawnAfter`), tüm ışık
+  üstlerine; kanalda renk eşiği %0,3; kanal kendi rengini hiç almazsa son örnekten sonra ışık sönüyor (`fadeOut`, log "no colors,
+  fading out"), önceki sayfanın rengi kalmıyor. Test APK yt-morphe run 46624905624 (#187).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
