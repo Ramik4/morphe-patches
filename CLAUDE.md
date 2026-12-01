@@ -253,6 +253,11 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   kodu (probe, collectBand, logShortsBars, soğuk açılış probe'ları) çıkarıldı, gri kanalda sönme 3,5 sn'de (`CHANNEL_NO_COLORS_MS`),
   ayar açıklamasına Shorts eklendi. Çalışma dalı `claude/ambient-colors-continuation-cbu5ph` (`chore` commit'iyle aynı kod).
   Test APK yt-morphe run 46628429273 (#188). Karşılaştırma bağlantısı verildi, PR'ı kullanıcı açacak.
+- Test #188: Shorts'a girip çıktıktan sonra ana sayfa üst kısmı (durum + üst çubuk + kategori, 0-483 px) 0x0f. Log: Shorts
+  `MainCollapsingToolbarLayout.g` (yeni, ColorDrawable) ve `.h`'yi ScrimLight ile sarıyor, kapanınca geri verilmiyordu; sayfa kodu
+  (`hideStatusBarScrims`, görünüm başına bir kez) ScrimLight'ı göremiyordu. Commit `dea0c02c7` (PR dalına ikinci commit, force-push
+  izni yok; çalışma dalında `1cee81312`): Shorts kapanınca alanlar asıllarına dönüyor, `PageAmbientColors.checkScrimsAgain` ile
+  yeniden gizleniyor. Test APK yt-morphe run 46644981791 (#189).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
