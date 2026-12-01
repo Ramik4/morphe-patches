@@ -880,32 +880,6 @@ public final class PageAmbientColors {
         return null;
     }
 
-    /**
-     * @return The avatar of a channel: the largest square image in the area given.
-     */
-    @Nullable
-    private static View findAvatar(View view, Rect area, int pageWidth, @Nullable View best) {
-        if (view.getVisibility() != View.VISIBLE) return best;
-        if (view instanceof android.widget.ImageView) {
-            final int width = view.getWidth();
-            final int height = view.getHeight();
-            if (width >= pageWidth * 0.08f && width <= pageWidth * 0.45f
-                    && Math.abs(width - height) <= width / 10
-                    && (best == null || width > best.getWidth())) {
-                int[] location = new int[2];
-                view.getLocationInWindow(location);
-                if (area.contains(location[0] + width / 2, location[1] + height / 2)) return view;
-            }
-            return best;
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                best = findAvatar(group.getChildAt(i), area, pageWidth, best);
-            }
-        }
-        return best;
-    }
-
     private static boolean isDarkTheme() {
         return Utils.isDarkModeEnabled();
     }
@@ -1306,8 +1280,6 @@ public final class PageAmbientColors {
             // The app bar of a feed can be filled with the page color, as a shape drawable that
             // is not a plain color. The glow is drawn only where it is filled.
             if (isAppBar(view)) {
-                Logger.printDebug(() -> "Page ambient colors app bar background: "
-                        + background.getClass().getSimpleName() + " opacity " + background.getOpacity());
                 return new ToolbarLight(view, background);
             }
             if (background instanceof GradientDrawable) {
@@ -1506,18 +1478,6 @@ public final class PageAmbientColors {
                     RecyclerView list = findList(root, new Rect(), rect.width() / 2, windowHeight / 4);
                     if (list != null && list.computeVerticalScrollOffset() > 0) return;
                     rect.bottom = Math.min(rect.bottom, rect.top + Math.round(rect.width() * 0.5f));
-                    if (banner == null) {
-                        // Without a banner, the colors are those of the avatar, which is small
-                        // among the dark page and the texts around it.
-                        View avatar = findAvatar(root, rect, rect.width(), null);
-                        if (avatar != null) {
-                            int[] avatarLocation = new int[2];
-                            avatar.getLocationInWindow(avatarLocation);
-                            Rect avatarRect = new Rect(avatarLocation[0], avatarLocation[1],
-                                    avatarLocation[0] + avatar.getWidth(), avatarLocation[1] + avatar.getHeight());
-                            if (avatarRect.intersect(rect)) rect.set(avatarRect);
-                        }
-                    }
                 } else {
                     // The images near the top, where the glow is.
                     rect.bottom = Math.min(rect.bottom, Math.round(windowHeight * 0.6f));
@@ -1593,8 +1553,6 @@ public final class PageAmbientColors {
             // Too little color, as with gray images or images still loading.
             // A channel without a banner has only its small avatar among the dark page.
             if (total < pixels.length * (page == Page.CHANNEL ? 0.003f : 0.01f)) {
-                final float seen = total;
-                Logger.printDebug(() -> "Page ambient colors: too little color " + seen + " of " + pixels.length);
                 return;
             }
 
