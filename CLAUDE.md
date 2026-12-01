@@ -246,6 +246,13 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Commit `a42e2ab2e`:** sayfadan sonra (üstünde) çizilen sarmalayıcılara `outsidePage` verilmiyor (`isDrawnAfter`), tüm ışık
   üstlerine; kanalda renk eşiği %0,3; kanal kendi rengini hiç almazsa son örnekten sonra ışık sönüyor (`fadeOut`, log "no colors,
   fading out"), önceki sayfanın rengi kalmıyor. Test APK yt-morphe run 46624905624 (#187).
+- Test #187: bannersız kanalda avatar rengi onaylandı. Gri avatarda sönme çok geç (~15 sn). Soğuk açılışta yükleme iskeleti
+  görünürken üst panel hâlâ ışıksız (içerik yüklenince düzeliyor); log: 500 ms'de probe artık ışıklı. Kullanıcı kararı: böyle
+  gönderilebilir.
+- **PR dalı `feat/interface-ambient-colors`** (`badeaddef`, tek commit, upstream `dev` `3e9dc1f64` üzerinde, çakışmasız): teşhis
+  kodu (probe, collectBand, logShortsBars, soğuk açılış probe'ları) çıkarıldı, gri kanalda sönme 3,5 sn'de (`CHANNEL_NO_COLORS_MS`),
+  ayar açıklamasına Shorts eklendi. Çalışma dalı `claude/ambient-colors-continuation-cbu5ph` (`chore` commit'iyle aynı kod).
+  Test APK yt-morphe run 46628429273 (#188). Karşılaştırma bağlantısı verildi, PR'ı kullanıcı açacak.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
