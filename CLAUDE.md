@@ -266,6 +266,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   appbar'ın düz renk olmayan arka planı `ToolbarLight` ile sarılıyor (ışık yalnızca dolu yerlere, log "Page ambient colors app bar
   background:"); Shorts bantları yalnızca alt ve üst eşitse (fark ≤ %25) ve iki örnekte aynı kalırsa. Test APK run 46654551155
   (#190). Testler bitmeden PR açılmayacak (kullanıcı kararı).
+- **Kullanıcı onayladı (#190, 2026-12-01):** ana sayfa/sekmelerin üstü ve soğuk açılış ışıklı, Shorts iyi. Son temizlik (çalışmayan
+  `findAvatar`, "too little color" ve appbar logları) PR dalında tek commit **`13c1e826d`** (upstream `dev` `3e9dc1f64`), çalışma dalında
+  `691472bc2`. Derleme kontrolü için test APK run 46663350515 (#191). **PR'ı kullanıcı bir sonraki dev sürümü çıktıktan sonra açacak:**
+  o zaman dal yeni upstream `dev`'e taşınıp (çakışma kontrolü) karşılaştırma bağlantısı yeniden verilecek.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
