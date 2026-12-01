@@ -971,6 +971,32 @@ public final class PageAmbientColors {
         return null;
     }
 
+    /**
+     * @return The avatar of a channel: the largest square image in the area given.
+     */
+    @Nullable
+    private static View findAvatar(View view, Rect area, int pageWidth, @Nullable View best) {
+        if (view.getVisibility() != View.VISIBLE) return best;
+        if (view instanceof android.widget.ImageView) {
+            final int width = view.getWidth();
+            final int height = view.getHeight();
+            if (width >= pageWidth * 0.08f && width <= pageWidth * 0.45f
+                    && Math.abs(width - height) <= width / 10
+                    && (best == null || width > best.getWidth())) {
+                int[] location = new int[2];
+                view.getLocationInWindow(location);
+                if (area.contains(location[0] + width / 2, location[1] + height / 2)) return view;
+            }
+            return best;
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                best = findAvatar(group.getChildAt(i), area, pageWidth, best);
+            }
+        }
+        return best;
+    }
+
     private static boolean isDarkTheme() {
         return Utils.isDarkModeEnabled();
     }
@@ -1033,6 +1059,7 @@ public final class PageAmbientColors {
         boolean hasColors;
         /** When the page was last set, for the first samples of a channel. */
         private long pageSetTime;
+        private static boolean coldStartProbed;
 
         private final Paint verticalPaint = new Paint(Paint.DITHER_FLAG);
         private final Paint cornerPaint = new Paint(Paint.DITHER_FLAG);
@@ -1117,6 +1144,26 @@ public final class PageAmbientColors {
                     probe(this.page + " status bar", x, statusBar);
                     probe(this.page + " top bar", x, statusBar * 2 + Math.round(40 * shown.getResources().getDisplayMetrics().density));
                 }, 3000);
+                if (!coldStartProbed) {
+                    // The top of the first page is at times not lit after a cold start.
+                    coldStartProbed = true;
+                    for (long delay : new long[]{500, 1500, 6000, 12000}) {
+                        handler.postDelayed(() -> {
+                            View shown = rootRef.get();
+                            if (shown == null || !shown.isShown()) return;
+                            final int width = shown.getRootView().getWidth();
+                            final int statusBar = shown.getRootView().getRootWindowInsets() == null ? 40
+                                    : shown.getRootView().getRootWindowInsets().getSystemWindowInsetTop() / 2;
+                            final int topBar = statusBar * 2 + Math.round(40 * shown.getResources().getDisplayMetrics().density);
+                            final String label = "cold start " + delay + " " + this.page + " lit " + isLit()
+                                    + " current " + isCurrent() + " colors " + hasColors;
+                            for (int x : new int[]{width / 16, width / 2, width - width / 16}) {
+                                probe(label + " status bar", x, statusBar);
+                                probe(label + " top bar", x, topBar);
+                            }
+                        }, delay);
+                    }
+                }
                 for (long delay : page == Page.CHANNEL ? CHANNEL_SAMPLES_MS : FIRST_SAMPLES_MS) {
                     handler.postDelayed(() -> {
                         if (this.page == page) sample();
@@ -1566,6 +1613,18 @@ public final class PageAmbientColors {
                     RecyclerView list = findList(root, new Rect(), rect.width() / 2, windowHeight / 4);
                     if (list != null && list.computeVerticalScrollOffset() > 0) return;
                     rect.bottom = Math.min(rect.bottom, rect.top + Math.round(rect.width() * 0.5f));
+                    if (banner == null) {
+                        // Without a banner, the colors are those of the avatar, which is small
+                        // among the dark page and the texts around it.
+                        View avatar = findAvatar(root, rect, rect.width(), null);
+                        if (avatar != null) {
+                            int[] avatarLocation = new int[2];
+                            avatar.getLocationInWindow(avatarLocation);
+                            Rect avatarRect = new Rect(avatarLocation[0], avatarLocation[1],
+                                    avatarLocation[0] + avatar.getWidth(), avatarLocation[1] + avatar.getHeight());
+                            if (avatarRect.intersect(rect)) rect.set(avatarRect);
+                        }
+                    }
                 } else {
                     // The images near the top, where the glow is.
                     rect.bottom = Math.min(rect.bottom, Math.round(windowHeight * 0.6f));
