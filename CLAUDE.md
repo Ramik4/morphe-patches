@@ -233,6 +233,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Commit `2eedbe6ad`:** cam çubuk `drawBarGlow`'da hatırlanıp renk değişince invalidate ediliyor; durum çubuğu bandı
   (`getSystemWindowInsetTop`) pencerenin (decor) `ViewOverlay`'inde `StatusBarLight` ile siyah + üst renk ışığı olarak her şeyin
   üstüne çiziliyor (yalnızca Shorts ışığı açıkken). Test APK yt-morphe run 46522480721 (#185).
+- Test #185: Shorts durum çubuğu ve alt şerit onaylandı, kaydırmada sorun yok. Soğuk açılışta üst kısım hâlâ ışıksız ama logdaki
+  probe'lar (3 sn sonra, ekran ortası) ışıklı gösteriyor: ne zaman/nerede ışıksız olduğu bilinmiyor. Bannersız kanalda renk önceki
+  sayfada kalıyordu (log: "too little color 9.1 of 1152", eşik %1; avatar koyu sayfada küçük).
+- **Commit `85f022d73`:** bannersız kanalda örnek alanı avatar (alandaki en büyük kare ImageView, genişliğin %8-45'i); soğuk açılışta
+  ilk sayfa için 0,5/1,5/6/12 sn'de üç x konumunda (kenarlar ve orta) durum çubuğu/üst çubuk probe'u ("probe cold start ...").
+  Test APK yt-morphe run 46611944138 (#186). Kullanıcı isteği: soğuk açılış çözülemezse kod toplanıp PR açılacak.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
