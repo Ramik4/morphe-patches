@@ -258,6 +258,14 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   (`hideStatusBarScrims`, görünüm başına bir kez) ScrimLight'ı göremiyordu. Commit `dea0c02c7` (PR dalına ikinci commit, force-push
   izni yok; çalışma dalında `1cee81312`): Shorts kapanınca alanlar asıllarına dönüyor, `PageAmbientColors.checkScrimsAgain` ile
   yeniden gizleniyor. Test APK yt-morphe run 46644981791 (#189).
+- Test #189: ana sayfa üst kısmı (0-483 px, yeni üst sekmeler Home/Subs/Music/Live/More dahil) hâlâ 0x0f; log: Shorts kapanınca
+  restore hiç olmamış (Shorts'un CTL'si başka örnek olabilir), yani sebep o değil. Tahmin: upstream `d6b976928` (sunucunun sayfa
+  rengi kapatıldı) sonrası appbar arka planı `kbl` opak doluyor; `kbl` hep "kept" kalıyordu. Shorts: karanlık sahne (9:16) siyah
+  bant sanılıp ışık videonun üstüne biniyordu. Ana sayfadan kanala ilk geçişte kısa renk geçişi: kullanıcı "kalabilir" dedi.
+- **PR dalı tek commit `65a736f3a`** (kullanıcı izniyle force-push, upstream `dev` `3e9dc1f64`); çalışma dalında ayrı commit:
+  appbar'ın düz renk olmayan arka planı `ToolbarLight` ile sarılıyor (ışık yalnızca dolu yerlere, log "Page ambient colors app bar
+  background:"); Shorts bantları yalnızca alt ve üst eşitse (fark ≤ %25) ve iki örnekte aynı kalırsa. Test APK run 46654551155
+  (#190). Testler bitmeden PR açılmayacak (kullanıcı kararı).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
