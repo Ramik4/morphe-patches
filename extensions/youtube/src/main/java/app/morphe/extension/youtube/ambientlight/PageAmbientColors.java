@@ -1303,6 +1303,13 @@ public final class PageAmbientColors {
                 return null;
             }
             if (always) return new ToolbarLight(view, background);
+            // The app bar of a feed can be filled with the page color, as a shape drawable that
+            // is not a plain color. The glow is drawn only where it is filled.
+            if (isAppBar(view)) {
+                Logger.printDebug(() -> "Page ambient colors app bar background: "
+                        + background.getClass().getSimpleName() + " opacity " + background.getOpacity());
+                return new ToolbarLight(view, background);
+            }
             if (background instanceof GradientDrawable) {
                 Integer color = solidColor(background);
                 if (color != null && Color.alpha(color) > 0 && distance(color, pageColor) <= 12) {

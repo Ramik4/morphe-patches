@@ -84,6 +84,8 @@ public final class ShortsAmbientColors {
     private static final Rect videoRect = new Rect();
     /** The black bars of the video itself, of its height, which the glow is drawn over. */
     private static float topBarFraction, bottomBarFraction;
+    /** The bars of the last capture, which the next one has to show again. Worker thread. */
+    private static int lastTopBars, lastBottomBars;
     private static final Map<View, Drawable> videoOverlays = new WeakHashMap<>();
     /** The glass navigation bar over the Shorts, which draws the glow around its capsule. */
     private static WeakReference<View> glowBarRef = new WeakReference<>(null);
@@ -550,9 +552,16 @@ public final class ShortsAmbientColors {
         if (topBars >= SAMPLE_HEIGHT - 4) return;
         int bottomBars = 0;
         while (bottomBars < SAMPLE_HEIGHT - topBars && isBarRow(pixels, SAMPLE_HEIGHT - 1 - bottomBars)) bottomBars++;
-        // A dark scene at an edge is no bar.
-        if (topBars < 2) topBars = 0;
-        if (bottomBars < 2) bottomBars = 0;
+        // The bars of a video are as high above it as below it, and stay. A dark part of a
+        // picture that fills the screen is no bar.
+        if (topBars < 2 || bottomBars < 2
+                || Math.abs(topBars - bottomBars) > Math.max(2, Math.max(topBars, bottomBars) / 4)) {
+            topBars = bottomBars = 0;
+        }
+        final boolean steady = Math.abs(topBars - lastTopBars) <= 1 && Math.abs(bottomBars - lastBottomBars) <= 1;
+        lastTopBars = topBars;
+        lastBottomBars = bottomBars;
+        if (!steady) topBars = bottomBars = 0;
         final int contentRows = SAMPLE_HEIGHT - topBars - bottomBars;
         final int rows = Math.max(2, Math.round(contentRows * EDGE_FRACTION));
         final int top = edgeColor(pixels, topBars, topBars + rows);
