@@ -364,7 +364,9 @@ public final class PageAmbientColors {
                     && !(background instanceof PageLight)) {
                 Drawable overlay = PageLight.overlayFor(view, background, pageColor, false);
                 if (overlay != null) {
-                    setOutsidePage(overlay);
+                    // A view over the page, as the one that covers the window while the app
+                    // starts, is drawn with the whole glow.
+                    if (!isDrawnAfter(view, root)) setOutsidePage(overlay);
                     view.setBackground(overlay);
                     aroundViews.put(view, Boolean.TRUE);
                 }
@@ -375,6 +377,23 @@ public final class PageAmbientColors {
                 glowAroundPage(group.getChildAt(i), root, pageTop, minWidth, pageColor, depth + 1);
             }
         }
+    }
+
+    /** @return If the view is drawn after the page, over it, in the order of their common parent. */
+    private static boolean isDrawnAfter(View view, View root) {
+        List<View> rootPath = new ArrayList<>();
+        for (View v = root; v != null; v = v.getParent() instanceof View parent ? parent : null) {
+            rootPath.add(v);
+        }
+        View child = view;
+        for (View v = view.getParent() instanceof View parent ? parent : null; v != null;
+             child = v, v = v.getParent() instanceof View parent ? parent : null) {
+            final int index = rootPath.indexOf(v);
+            if (index > 0 && v instanceof ViewGroup group) {
+                return group.indexOfChild(child) > group.indexOfChild(rootPath.get(index - 1));
+            }
+        }
+        return false;
     }
 
     /** Those the app gave a background again are drawn with the glow again. */
@@ -394,7 +413,7 @@ public final class PageAmbientColors {
             }
             Drawable overlay = PageLight.overlayFor(view, background, ThemeUtils.getAppBackgroundColor(), false);
             if (overlay != null) {
-                setOutsidePage(overlay);
+                if (!isDrawnAfter(view, root)) setOutsidePage(overlay);
                 view.setBackground(overlay);
             }
         }
@@ -1059,6 +1078,7 @@ public final class PageAmbientColors {
         boolean hasColors;
         /** When the page was last set, for the first samples of a channel. */
         private long pageSetTime;
+        private boolean sampledColors;
         private static boolean coldStartProbed;
 
         private final Paint verticalPaint = new Paint(Paint.DITHER_FLAG);
@@ -1125,6 +1145,7 @@ public final class PageAmbientColors {
         void setPage(Page page) {
             this.page = page;
             pageSetTime = SystemClock.uptimeMillis();
+            sampledColors = false;
             View root = rootRef.get();
             if (root == null) return;
             if (root.getBackground() != this) {
@@ -1168,6 +1189,11 @@ public final class PageAmbientColors {
                     handler.postDelayed(() -> {
                         if (this.page == page) sample();
                     }, delay);
+                }
+                if (page == Page.CHANNEL) {
+                    handler.postDelayed(() -> {
+                        if (this.page == page && !sampledColors && isCurrent()) fadeOut();
+                    }, CHANNEL_SAMPLES_MS[CHANNEL_SAMPLES_MS.length - 1] + 800);
                 }
             } else {
                 listen(false);
@@ -1698,7 +1724,8 @@ public final class PageAmbientColors {
             }
 
             // Too little color, as with gray images or images still loading.
-            if (total < pixels.length * 0.01f) {
+            // A channel without a banner has only its small avatar among the dark page.
+            if (total < pixels.length * (page == Page.CHANNEL ? 0.003f : 0.01f)) {
                 final float seen = total;
                 Logger.printDebug(() -> "Page ambient colors: too little color " + seen + " of " + pixels.length);
                 return;
@@ -1726,7 +1753,22 @@ public final class PageAmbientColors {
             int accentColor = accent >= 0
                     ? glowColor(averageColor(accent, weights, reds, greens, blues), dark)
                     : primary;
+            sampledColors = true;
             setColors(primary, accentColor);
+        }
+
+        /** The page had no colors of its own, and does not keep those of the page before. */
+        private void fadeOut() {
+            if (!hasColors || Color.alpha(toPrimary) == 0) return;
+            float fraction = Math.min(1f, (SystemClock.uptimeMillis() - fadeStart) / (float) FADE_MS);
+            fromPrimary = mix(fromPrimary, toPrimary, fraction);
+            fromAccent = mix(fromAccent, toAccent, fraction);
+            toPrimary &= 0x00FFFFFF;
+            toAccent &= 0x00FFFFFF;
+            fadeStart = SystemClock.uptimeMillis();
+            Logger.printDebug(() -> "Page ambient colors: " + page + " no colors, fading out");
+            invalidateSelf();
+            invalidateToolbar();
         }
 
         private static int averageColor(int bin, float[] weights, float[] reds, float[] greens, float[] blues) {
@@ -1744,7 +1786,7 @@ public final class PageAmbientColors {
         }
 
         private void setColors(int primary, int accent) {
-            if (hasColors && distance(primary, toPrimary) < MIN_COLOR_CHANGE
+            if (hasColors && Color.alpha(toPrimary) != 0 && distance(primary, toPrimary) < MIN_COLOR_CHANGE
                     && distance(accent, toAccent) < MIN_COLOR_CHANGE) {
                 return;
             }
