@@ -292,6 +292,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   false iken `pta.aJ` üst çubuk kabına (`pta.t`) kalıcı tema rengi veriyor. PR 2 commit **`a5bfbaf4e`**: ThemePatch bu üç override'da
   `ThemePatch.useTransparentTopBar(Z)Z` çağırıyor (ayar açıkken YouTube'un değeri, kapalıyken false). Test APK run 47570222268 (#203).
   Kullanıcıya Shorts PR'ını açabileceği söylendi.
+- Test #203: ana sayfa ve kanal onaylandı. "Siz" sekmesinde ayar açıkken durum çubuğu önce koyu, kaydırınca altı saydam (ayar
+  kapalıyken YouTube'un gradyanı doğru). "Siz" ana sayfayla aynı fragment (`muw`), ışıksız. Commit **`61c0de972`**: bayraklar yalnızca
+  ışıklı sayfada YouTube'un değeri (`PageAmbientColors.isShownPageLit()`: son browse id'nin sayfası, `navigatingAway` değil; arama
+  sonuçlarında NONE), diğer sayfalarda false. Debug log "Transparent top bar:". Test APK run 47577855740 (#204).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
