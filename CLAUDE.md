@@ -301,6 +301,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ışıksız sayfada geri vermiyordu. Commit **`59901a68b`** (PR 2 dalında ayrı, teşhis logu PR'dan önce çıkacak): gizlenen scrim'ler
   (`hiddenScrims`) ışıksız sayfada asıl alfalarına dönüyor; "Page ambient colors unlit top:" (1,5 ve 6 sn sonra durum çubuğu rengi,
   decor, `global_status_bar_view`, y=60'taki geniş arka planlar). Test APK run 47581713276 (#205).
+- Test #205: "Siz" açılışta doğru; kaydırınca durum çubuğu saydam kalıyor. Log: scrim'ler hiç gizlenmemiş (renkleri alfa 0), asıl sebep
+  `global_status_bar_view`: YouTube kaydırınca asıl ColorDrawable'ı ff0f0f0f yapıyor ama görünüm yeniden çizilmiyor, çünkü
+  `setBackground(sarmalayıcı)` eski arka planın callback'ini null yapıyor (sarmalayıcı kendini callback yapmıştı). PR 2 tek commit
+  **`a23a9fd01`**: `keepCallback` (PageLight, ColorLight, ToolbarLight `draw`'da asıl drawable'ın callback'i yeniden sarmalayıcı),
+  scrim geri yükleme ve teşhis logları çıkarıldı. Test APK run 47583851436 (#206). Shorts'taki `BarLight` aynı desende, onaylı olduğu
+  için dokunulmadı.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
