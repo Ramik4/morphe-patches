@@ -286,6 +286,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   tema renklerinin üstünde (`themeColorLeadingPreferences`), Shorts gözlemcisi sayfa kodundan çıktı. Test APK #202 (run 47562736455,
   ikisini birden içeriyor). PR 1 karşılaştırma bağlantısı verildi (Tested on YouTube 21.47.483), PR'ı kullanıcı açacak. PR 2 bağlantısı
   PR 1 numarası belli olunca verilecek; PR 1 birleşince PR 2 tek commit'e indirilecek.
+- **Test #202:** Shorts ve ayar yerleri onaylandı. Sayfalarda: hızlı yukarı kaydırınca ana sayfa üst çubuğu koyu bant, kanal başlığı
+  (ad/avatar) bazen koyu, "Siz"de durum çubuğu bazen tema renginde/kaydırınca karışık. Sebep (APK 21.47.483): upstream `adf339284`
+  (5 Aralık, rebase'le geldi) `45826171` (sayfa geçişi), `45850330` (kanal başlığı) ve tabs bar `45830993` bayraklarını false yapıyor;
+  false iken `pta.aJ` üst çubuk kabına (`pta.t`) kalıcı tema rengi veriyor. PR 2 commit **`a5bfbaf4e`**: ThemePatch bu üç override'da
+  `ThemePatch.useTransparentTopBar(Z)Z` çağırıyor (ayar açıkken YouTube'un değeri, kapalıyken false). Test APK run 47570222268 (#203).
+  Kullanıcıya Shorts PR'ını açabileceği söylendi.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
