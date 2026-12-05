@@ -275,7 +275,11 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   renkleri artık `PreferenceScreen.APPEARANCE`'ta (ayar orada, tema renklerinin üstünde). Upstream browse id kancasını yeniden yazdı
   (`browseIdInsertIndex` yok, kancalar `patch_showBrowseId` içinde index 2, v0 = browse id, p0 = fragment): `addBrowseFragmentHook`
   artık index 2'ye ekliyor (kendisinden önce eklenen browse id kancalarından önce çalışır). Test APK yt-morphe run 47552186594 (#200).
-  Kullanıcı Shorts kısmını ayrı PR yapmayı soruyor (karar bekleniyor).
+- **Karar (2026-12-05): iki PR, ayar tek (`morphe_interface_ambient_colors`).** Önce Shorts: dal **`feat/shorts-ambient-colors`**
+  (`f6fd0f657`, tek commit, upstream `dev` `0e58dd41c`): `ShortsAmbientColors` (+ `initialize()`, ana activity onCreate'ten
+  `MainActivityOnCreateFingerprint` ile; `checkScrimsAgain` çağrısı ve `isShortsLight` çıkarıldı, PR 2 geri ekleyecek), cam çubuk kancası,
+  `themeColorLeadingPreferences`, açıklama yalnızca Shorts. Test APK yt-morphe run 47555918691 (#201), cihazda denenecek.
+  PR 2 (sayfalar) sonra bunun üstüne kurulacak: `PageAmbientColors`'taki ShortsPlayerState gözlemcisi çıkarılacak.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
