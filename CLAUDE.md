@@ -280,6 +280,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   `MainActivityOnCreateFingerprint` ile; `checkScrimsAgain` çağrısı ve `isShortsLight` çıkarıldı, PR 2 geri ekleyecek), cam çubuk kancası,
   `themeColorLeadingPreferences`, açıklama yalnızca Shorts. Test APK yt-morphe run 47555918691 (#201), cihazda denenecek.
   PR 2 (sayfalar) sonra bunun üstüne kurulacak: `PageAmbientColors`'taki ShortsPlayerState gözlemcisi çıkarılacak.
+- **Test #201 onaylandı. Kullanıcı kararı (2026-12-05): iki ayrı ayar.** PR 1 dal `feat/shorts-ambient-colors` tek commit **`708d680fc`**:
+  `morphe_shorts_ambient_mode` ("Shorts ambient mode", Shorts oynatıcı ekranı, varsayılan kapalı), ThemePatch değişikliği yok.
+  PR 2 dal `feat/interface-ambient-colors` = PR 1 + **`dadba0989`**: `morphe_interface_ambient_colors` yalnızca ana sayfa/kanal, Görünüm'de
+  tema renklerinin üstünde (`themeColorLeadingPreferences`), Shorts gözlemcisi sayfa kodundan çıktı. Test APK #202 (run 47562736455,
+  ikisini birden içeriyor). PR 1 karşılaştırma bağlantısı verildi (Tested on YouTube 21.47.483), PR'ı kullanıcı açacak. PR 2 bağlantısı
+  PR 1 numarası belli olunca verilecek; PR 1 birleşince PR 2 tek commit'e indirilecek.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
