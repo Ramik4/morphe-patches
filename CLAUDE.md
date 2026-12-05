@@ -270,6 +270,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   `findAvatar`, "too little color" ve appbar logları) PR dalında tek commit **`13c1e826d`** (upstream `dev` `3e9dc1f64`), çalışma dalında
   `691472bc2`. Derleme kontrolü için test APK run 46663350515 (#191). **PR'ı kullanıcı bir sonraki dev sürümü çıktıktan sonra açacak:**
   o zaman dal yeni upstream `dev`'e taşınıp (çakışma kontrolü) karşılaştırma bağlantısı yeniden verilecek.
+- **Yeni tabana taşındı (2026-12-05, Morphe 2.5.0 çıktı):** #191 yeşildi. PR dalı tek commit **`476186b38`** (upstream `dev` `0e58dd41c`,
+  v2.6.0-dev.1+34). Çakışmalar: `Settings.java` ve `strings.xml` upstream'de yeniden düzenlenmiş (satırlar yeniden eklendi), tema
+  renkleri artık `PreferenceScreen.APPEARANCE`'ta (ayar orada, tema renklerinin üstünde). Upstream browse id kancasını yeniden yazdı
+  (`browseIdInsertIndex` yok, kancalar `patch_showBrowseId` içinde index 2, v0 = browse id, p0 = fragment): `addBrowseFragmentHook`
+  artık index 2'ye ekliyor (kendisinden önce eklenen browse id kancalarından önce çalışır). Test APK yt-morphe run 47552186594 (#200).
+  Kullanıcı Shorts kısmını ayrı PR yapmayı soruyor (karar bekleniyor).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
