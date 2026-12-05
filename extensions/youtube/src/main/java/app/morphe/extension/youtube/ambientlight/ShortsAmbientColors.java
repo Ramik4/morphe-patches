@@ -272,6 +272,11 @@ public final class ShortsAmbientColors {
                 && Color.green(value) <= MAX_DARK_CHANNEL && Color.blue(value) <= MAX_DARK_CHANNEL;
     }
 
+    /** @return If the background is drawn with the glow of the Shorts. */
+    static boolean isShortsLight(@Nullable Drawable background) {
+        return background instanceof BarLight || background instanceof ScrimLight;
+    }
+
     private static final String[] BAR_ID_NAMES = {"appbar_layout", "toolbar_container"};
     private static int[] barIds;
     /** The bar drawables of the Shorts, which are given back once the Shorts are closed. */
@@ -310,6 +315,7 @@ public final class ShortsAmbientColors {
                 if (light.field.get(bar) == light) {
                     light.field.set(bar, light.original);
                     light.original.setCallback(bar);
+                    PageAmbientColors.checkScrimsAgain(bar);
                     bar.invalidate();
                 }
             } catch (Exception ex) {
