@@ -296,6 +296,11 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   kapalıyken YouTube'un gradyanı doğru). "Siz" ana sayfayla aynı fragment (`muw`), ışıksız. Commit **`61c0de972`**: bayraklar yalnızca
   ışıklı sayfada YouTube'un değeri (`PageAmbientColors.isShownPageLit()`: son browse id'nin sayfası, `navigatingAway` değil; arama
   sonuçlarında NONE), diğer sayfalarda false. Debug log "Transparent top bar:". Test APK run 47577855740 (#204).
+- Test #204: ana sayfa/kanal tamam, "Siz" sürüyor; logda "Siz"de bayraklar false (ayar kapalıyla aynı), sebep bayrak değil. Bulunan:
+  `hideStatusBarScrims` ana sayfada `MainCollapsingToolbarLayout.h` (durum çubuğu scrim'i, activity düzeyinde) alfasını 0 yapıp
+  ışıksız sayfada geri vermiyordu. Commit **`59901a68b`** (PR 2 dalında ayrı, teşhis logu PR'dan önce çıkacak): gizlenen scrim'ler
+  (`hiddenScrims`) ışıksız sayfada asıl alfalarına dönüyor; "Page ambient colors unlit top:" (1,5 ve 6 sn sonra durum çubuğu rengi,
+  decor, `global_status_bar_view`, y=60'taki geniş arka planlar). Test APK run 47581713276 (#205).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
