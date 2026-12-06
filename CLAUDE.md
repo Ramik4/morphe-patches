@@ -338,6 +338,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   görünüm arama ve yeniden denemeler (`onCreateView` kancası hep çalışıyor), FQN'ler, gereksiz importlar. Test APK run 47631032512 (#211).
 - #211 derlenmedi: `wrapAppBar` silinirken bir `}` artık kaldı. #212 de derlenmedi: `makeOpaqueToolbar(view, null)` çağrısı
   eski parametreyle kalmıştı. Tek commit **`c4031cb42`**, test APK run 47632700126 (#213).
+- Test #213: Abonelikler'den kanala geçişte kararma sürüyor (dokunur dokunmaz). Tahmin: dokununca kanal çubuğu yeniden çiziliyor,
+  Litho rengi yeniden soruluyor; o an kanal sayfası güncel olduğu için `getLithoColor` Abonelikler dolgusunu opak yapıyordu
+  (`isInsideOtherPage` yalnızca `updateLithoDrawables`'taydı). Tek commit **`dff9c5677`**: `getLithoColor`'da da başka ışıklı,
+  görünür sayfanın geniş dolgusu saydam. Test APK run 47634964606 (#214). Kullanıcı: düzelmezse böyle gönderilecek.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
