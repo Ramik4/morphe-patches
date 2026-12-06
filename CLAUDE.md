@@ -97,6 +97,12 @@ Geçmiş işlerden çıkan, yeni işlerde de geçerli bilgiler.
   PR dalına göndermeden önce: teşhis/debug logları (`printDebug`, `logged*` setleri, "kept/wrapped" listeleri), işe yaramadığı
   logla görülen denemeler, kullanılmayan alan/metot/import, tam nitelikli adlar (`java.util.HashMap` → import), minSdk 26 altı
   için `Build.VERSION` kontrolleri çıkarılır; `printException` mesajı sınıf adı önekisiz ("tick failure"), alanlar sınıfın başında.
+- **Yerel Java kontrolü (push'tan önce):** Gradle çalışmıyor ama `javac` 21 var. Maven Central'dan
+  `org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar` (Android sınıfları) indirilip
+  `androidx.annotation` için boş stub'larla: `javac -XDshould-stop.ifError=FLOW -XDshould-stop.ifNoError=FLOW -proc:none
+  -implicit:none -cp android-all.jar -sourcepath <extensions/*/src/main/java (music/reddit hariç)>:<stub> <değişen .java>`;
+  çıktıda yalnızca kendi dosyalarımızdaki "cannot find symbol/does not exist" dışı hatalara bakılır (Kotlin/üretilen sınıflar
+  bulunamaz). `-XDshould-stop...` olmadan javac argüman hatalarını (cannot be applied) göstermiyor.
 - **Silinemeyen geçici dallar:** `test/feat-external-downloader-quick-download-on-dev`, `test/ccr-511e3576-s4c9y4-on-dev`,
   `test/upstream-dev-ci`, `test/thumbnail-badges-row`.
 
@@ -330,9 +336,8 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   çubuğu + çip satırı geçişte yine koyu. Commit **`74c783b40`** (tek commit): devir eski sayfa görünür kaldıkça sürüyor (100 ms'de bir
   `isShown`, en çok 1,5 sn). PR temizliği aynı commit'te: tüm debug loglar, hiç alan bulamayan `wrapAppBar`, fragment alanlarından
   görünüm arama ve yeniden denemeler (`onCreateView` kancası hep çalışıyor), FQN'ler, gereksiz importlar. Test APK run 47631032512 (#211).
-- #211 derlenmedi: `wrapAppBar` silinirken bir `}` artık kaldı ("class, interface, enum, or record expected"). Tek commit
-  **`f472fcc76`**, test APK run 47632213548 (#212). Not: bu ortamda `javac` var; Android sınıfları olmadan da sözdizimi ve silinen
-  adlara kalan referanslar (`cannot find symbol` içinde küçük harfli kendi adlarımız) push'tan önce kontrol edilebilir.
+- #211 derlenmedi: `wrapAppBar` silinirken bir `}` artık kaldı. #212 de derlenmedi: `makeOpaqueToolbar(view, null)` çağrısı
+  eski parametreyle kalmıştı. Tek commit **`c4031cb42`**, test APK run 47632700126 (#213).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
