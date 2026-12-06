@@ -330,6 +330,9 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   çubuğu + çip satırı geçişte yine koyu. Commit **`74c783b40`** (tek commit): devir eski sayfa görünür kaldıkça sürüyor (100 ms'de bir
   `isShown`, en çok 1,5 sn). PR temizliği aynı commit'te: tüm debug loglar, hiç alan bulamayan `wrapAppBar`, fragment alanlarından
   görünüm arama ve yeniden denemeler (`onCreateView` kancası hep çalışıyor), FQN'ler, gereksiz importlar. Test APK run 47631032512 (#211).
+- #211 derlenmedi: `wrapAppBar` silinirken bir `}` artık kaldı ("class, interface, enum, or record expected"). Tek commit
+  **`f472fcc76`**, test APK run 47632213548 (#212). Not: bu ortamda `javac` var; Android sınıfları olmadan da sözdizimi ve silinen
+  adlara kalan referanslar (`cannot find symbol` içinde küçük harfli kendi adlarımız) push'tan önce kontrol edilebilir.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
