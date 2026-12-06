@@ -93,6 +93,10 @@ Geçmiş işlerden çıkan, yeni işlerde de geçerli bilgiler.
   bağlantıları proxy'de kapalı. Klon yalnızca `main`'i izler: yeni dalı `git push -u` ile gönder, izleme için
   `remote.origin.fetch`'e o dalın refspec'ini ekleyip fetch et.
 - **YouTube APK incelemesi:** kaynak APK youtube-morphe'nin "source" taslak sürümünde (androguard ile).
+- **PR'dan önce temizlik (kullanıcı isteği, 2026-12-06):** bakımcılar Shorts ambient mode PR'ında çok temizlik yaptı.
+  PR dalına göndermeden önce: teşhis/debug logları (`printDebug`, `logged*` setleri, "kept/wrapped" listeleri), işe yaramadığı
+  logla görülen denemeler, kullanılmayan alan/metot/import, tam nitelikli adlar (`java.util.HashMap` → import), minSdk 26 altı
+  için `Build.VERSION` kontrolleri çıkarılır; `printException` mesajı sınıf adı önekisiz ("tick failure"), alanlar sınıfın başında.
 - **Silinemeyen geçici dallar:** `test/feat-external-downloader-quick-download-on-dev`, `test/ccr-511e3576-s4c9y4-on-dev`,
   `test/upstream-dev-ci`, `test/thumbnail-badges-row`.
 
@@ -322,6 +326,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ışığıyla durana kadar (konumu iki karede aynı, en çok 600 ms) parlamaya devam ediyor (`handoverFragmentRef`); o sürede iki sayfa
   da kendi altına sayfa rengi çiziyor (ışıklar üst üste binmesin). Debug log "Page ambient colors handover from: / ended".
   Test APK yt-morphe run 47624409679 (#210). Karşılaştırma bağlantısı hazır (test onaylanınca kullanılacak).
+- Test #210 (log): devir her geçişte hemen bitiyordu (yeni sayfa görünmeden iki karede aynı konumda çiziliyor), Abonelikler'in kanal
+  çubuğu + çip satırı geçişte yine koyu. Commit **`74c783b40`** (tek commit): devir eski sayfa görünür kaldıkça sürüyor (100 ms'de bir
+  `isShown`, en çok 1,5 sn). PR temizliği aynı commit'te: tüm debug loglar, hiç alan bulamayan `wrapAppBar`, fragment alanlarından
+  görünüm arama ve yeniden denemeler (`onCreateView` kancası hep çalışıyor), FQN'ler, gereksiz importlar. Test APK run 47631032512 (#211).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
