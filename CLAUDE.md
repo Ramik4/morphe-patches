@@ -314,6 +314,14 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - Test #208: dönüşte sorun yok; kanala giderken bir an koyu (geçişte kanal sayfası güncel olunca abonelik dolgusu hemen asıl rengine
   dönüyordu). Commit **`91b447d39`** (tek commit): başka bir ışıklı sayfanın içindeki dolgu o sayfa görünürken saydam kalıyor
   (`isInsideOtherPage`). Test APK run 47622133905 (#209) yeşil.
+- Test #209: Abonelikler'de kanal çubuğundan bir kanala (süzülmüş sayfa, "Visit channel") ve başka sayfalardan kanala geçerken
+  ışık bir an kayboluyor (ekran görüntüsü: üst çubuk ışıklı, sayfa koyu). Log dosyası yüklemeye gelmedi. **PR 1 birleşti: upstream
+  PR 5946** (`426d58daf`, bakımcı `ShortsAmbientColors`'ı düzenledi, Android 8 kontrolleri kaldırıldı: minSdk 26). PR 2 yeni upstream
+  `dev` `0e58dd41c`→ güncel uca (`ac23f9aa4`) tek commit **`f8998a4b7`** olarak taşındı (çakışmalar: `Settings.java`,
+  `ShortsAmbientColors.java`; `isAvailable()` çıkarıldı). Düzeltme: ışıklı bir sayfadan ışıklı sayfaya geçişte eski sayfa, yeni sayfa
+  ışığıyla durana kadar (konumu iki karede aynı, en çok 600 ms) parlamaya devam ediyor (`handoverFragmentRef`); o sürede iki sayfa
+  da kendi altına sayfa rengi çiziyor (ışıklar üst üste binmesin). Debug log "Page ambient colors handover from: / ended".
+  Test APK yt-morphe run 47624409679 (#210). Karşılaştırma bağlantısı hazır (test onaylanınca kullanılacak).
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
