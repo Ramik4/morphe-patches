@@ -308,6 +308,9 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   scrim geri yükleme ve teşhis logları çıkarıldı. #206 derlenmedi (`keepCallback` parametresi `Drawable`, `Drawable.Callback`
   olmalıydı); tek commit **`055ef082d`**, test APK run 47591272935 (#207) yeşil. Shorts'taki `BarLight` aynı desende, onaylı olduğu
   için dokunulmadı.
+- Test #207: "Siz" onaylandı. Abonelikler'den kanala gidip dönünce kanal çubuğu (Litho dolgusu, host `hfg`) koyu kalıyordu: kanal
+  sayfasında dolgu asıl rengine dönüyor ama `lithoPending`'e girmiyordu. Commit **`d971db920`** (tek commit): sayfa dışındaki geniş
+  dolgular bekletiliyor, bekleyenler yalnızca kendi sayfası gösterilince yeniden seçiliyor. Test APK run 47619864971 (#208) yeşil.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
