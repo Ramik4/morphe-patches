@@ -346,6 +346,8 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   **`bf97211e8`**; gereksiz kod taraması temiz (debug log, kullanılmayan alan/metot/import yok; javac kontrolü temiz). Test APK run
   47648453477 (#215). Karşılaştırma bağlantısı verildi (açıklamada bilinen sorun olarak Abonelikler kanal çubuğundan geçişte kısa
   kararma), PR'ı kullanıcı açacak.
+- **PR açıldı (2026-12-06): upstream PR 5968** (dal `feat/interface-ambient-colors`, `bf97211e8`), bakımcı incelemesi bekleniyor.
+  Dala bakımcı push ederse yerel commit'ten önce `origin`'den çekilir.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
