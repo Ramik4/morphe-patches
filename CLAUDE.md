@@ -311,6 +311,9 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - Test #207: "Siz" onaylandı. Abonelikler'den kanala gidip dönünce kanal çubuğu (Litho dolgusu, host `hfg`) koyu kalıyordu: kanal
   sayfasında dolgu asıl rengine dönüyor ama `lithoPending`'e girmiyordu. Commit **`d971db920`** (tek commit): sayfa dışındaki geniş
   dolgular bekletiliyor, bekleyenler yalnızca kendi sayfası gösterilince yeniden seçiliyor. Test APK run 47619864971 (#208) yeşil.
+- Test #208: dönüşte sorun yok; kanala giderken bir an koyu (geçişte kanal sayfası güncel olunca abonelik dolgusu hemen asıl rengine
+  dönüyordu). Commit **`91b447d39`** (tek commit): başka bir ışıklı sayfanın içindeki dolgu o sayfa görünürken saydam kalıyor
+  (`isInsideOtherPage`). Test APK run 47622133905 (#209) yeşil.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
