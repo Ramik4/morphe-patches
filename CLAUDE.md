@@ -97,6 +97,20 @@ Geçmiş işlerden çıkan, yeni işlerde de geçerli bilgiler.
   PR dalına göndermeden önce: teşhis/debug logları (`printDebug`, `logged*` setleri, "kept/wrapped" listeleri), işe yaramadığı
   logla görülen denemeler, kullanılmayan alan/metot/import, tam nitelikli adlar (`java.util.HashMap` → import), minSdk 26 altı
   için `Build.VERSION` kontrolleri çıkarılır; `printException` mesajı sınıf adı önekisiz ("tick failure"), alanlar sınıfın başında.
+- **Bakımcının PR'larımızda düzelttikleri (Shorts ambient mode ve Interface ambient colors PR'ları, 2026-12-06):**
+  davranışı değil biçimi düzeltiyor; PR dalına göndermeden önce bunlara da bakılır:
+  - Ayar yamanın kendi ekranında (ör. Ambient mode ekranı); başka yamanın ayar düzenine (ThemePatch finalize,
+    ortak listeler) dokunulmaz. Ortak koda (NavigationBarHookPatch, ThemePatch) değişiklik en küçük tutulur.
+  - Çok iş yapan özelliklerde ayar `BooleanSetting(..., FALSE, true)` (yeniden başlatma), sınıfta bir kez
+    `private static final boolean ENABLED`; kapalıyken dinleyici kurulmaz, her kanca başta `if (!ENABLED) return;`.
+  - Bir kancada nesneyi statik alana koyup sonraki kancada okumak yerine tek kancaya iki parametre
+    (`move-object/from16 t0, p0` + `addInstructionsAtControlFlowLabel`), parametre tipi mevcut arayüz (`Object` değil).
+    Patcher yardımcıları: `findInstructionIndicesReversedOrThrow` vb. elle döngü yerine.
+  - Kaynak id'leri `private static final int X_ID = ResourceUtils.getIdentifier(...)` (tembel diziler/`-1` alanları yok),
+    `hasId(view, id)`; sihirli sayılar adlı sabit (`PAGE_COLOR_DISTANCE`, `MAX_*_DEPTH`, gecikme dizileri).
+  - Tek satırlık sarmalayıcı metot/aşırı yükleme yok (`isDarkTheme()` → `Utils.isDarkModeEnabled()`); tekrarlanan
+    konum hesabı ortak yardımcıya. Gecikmeli işler token'la (`postAtTime(r, token, t)` + `removeCallbacksAndMessages`)
+    iptal edilir, lambda içinde durum kontrolüyle değil. Yakalanan hatalar sessizce yutulmaz, loglanır.
 - **Yerel Java kontrolü (push'tan önce):** Gradle çalışmıyor ama `javac` 21 var. Maven Central'dan
   `org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar` (Android sınıfları) indirilip
   `androidx.annotation` için boş stub'larla: `javac -XDshould-stop.ifError=FLOW -XDshould-stop.ifNoError=FLOW -proc:none
@@ -348,6 +362,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   kararma), PR'ı kullanıcı açacak.
 - **PR açıldı (2026-12-06): upstream PR 5968** (dal `feat/interface-ambient-colors`, `bf97211e8`), bakımcı incelemesi bekleniyor.
   Dala bakımcı push ederse yerel commit'ten önce `origin`'den çekilir.
+- **Bakımcı dalı düzenledi (2026-12-06):** bizim commit yeni `dev`'e taşındı (`a3200bbbe`) + `5e5f24ed3` "refactor: Simplify
+  Interface ambient colors" (ayar Ambient mode ekranında, ThemePatch tercih düzeni geri alındı, yeniden başlatma gerekiyor,
+  kancalar `addBrowsePageHook`/`addBrowseViewHook(page, view)`, satır içi önizleme videosunun üstüne ışık çizilmiyor).
+  Dersler kalıcı notlarda. Fork'a yanlışlıkla açılmış PR (`feat/interface-ambient-colors` → fork `main`, ilgisiz
+  "VideoInformation" başlığı) birleştirilmeden kapatıldı. Bakımcının hâliyle test APK yt-morphe run 47674782379 (#216).
+  Dala bizden push yok (temizliği bakımcı yaptı); test sorun gösterirse ayrı küçük commit, önce `origin`'den çekilerek.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
