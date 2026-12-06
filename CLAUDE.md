@@ -342,6 +342,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   Litho rengi yeniden soruluyor; o an kanal sayfası güncel olduğu için `getLithoColor` Abonelikler dolgusunu opak yapıyordu
   (`isInsideOtherPage` yalnızca `updateLithoDrawables`'taydı). Tek commit **`dff9c5677`**: `getLithoColor`'da da başka ışıklı,
   görünür sayfanın geniş dolgusu saydam. Test APK run 47634964606 (#214). Kullanıcı: düzelmezse böyle gönderilecek.
+- Test #214: tam düzelmedi, kullanıcı kararı PR açılacak. Upstream v2.6.0-dev.2 (`2099c8efd`) çıktı, dal çakışmasız taşındı: tek commit
+  **`bf97211e8`**; gereksiz kod taraması temiz (debug log, kullanılmayan alan/metot/import yok; javac kontrolü temiz). Test APK run
+  47648453477 (#215). Karşılaştırma bağlantısı verildi (açıklamada bilinen sorun olarak Abonelikler kanal çubuğundan geçişte kısa
+  kararma), PR'ı kullanıcı açacak.
 
 ### 2026-11-28: Shorts sağ kenarına Temiz ekran ve İndir düğmeleri
 
