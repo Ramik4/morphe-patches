@@ -154,6 +154,9 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   aynı satırda bir küçük resmin hemen altındaki ImageView'e `ThumbnailBlurFade` ön planı (DST_IN dikey gradyan, %15'ten sonra
   saydamlaşıyor) + donanım katmanı; Litho görünümü başka resme kullanınca kaldırılıyor. Debug log "Page ambient colors fades a
   thumbnail blur:". Test APK run 47878630365 (#220).
+- Test #220: açık temada Ana sayfa düzeldi, Music sekmesindeki kartlarda kesik sürüyor (soldurma uygulanmamış); koyu temada
+  metadata paneli kullanıcıya göre iyi. Log gelmedi. Tahmin: resim yerleşimden sonra yükleniyor, `getDrawable() == null` iken atlanıyordu.
+  Commit `6c062d60b`: drawable şartı kaldırıldı. Test APK run 47884651320 (#221).
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
