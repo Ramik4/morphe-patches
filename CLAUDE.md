@@ -143,6 +143,11 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   232220 opak; açık temada küçük resim altında dddddd→fbfbfb opak dikey gradyan, altında keskin kenar. Kart host'ları `hfh`,
   metin `hpc` drawable'ı taşıyor, gradyan Litho renk kancasına gelmiyor. Commit `3a9ed3ed1`: dump `hfh` içini (iç drawable,
   Paint/Shader, renk alanları) yazıyor. Test APK run 47856443082 (#218); açık temada log istenecek.
+- Test #218 logları (açık tema feed oynatma kapalı/açık, koyu): kart dolgusu `vvr` (APK'da yalnızca düz renk + köşe; `vjp` köşe
+  ayarı, native UPB mesajı) ffffffff → SEE-THROUGH doğru. Açık temada küçük resmin altındaki ~264 px gri→beyaz (dd→fb) opak bant
+  ne kart host'unun ne de genişliği yarıdan büyük bir drawable'ın içinde: başka görünüm (ImageView içeriği, foreground?) çiziyor.
+  Commit `1268b6de8`: ilk küçük resmin 40/150/300 px altında probe (çizim sırasıyla görünümler, bg/fg/image, Litho drawable'ları,
+  ekrandaki renk). Test APK run 47862960661 (#219).
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
