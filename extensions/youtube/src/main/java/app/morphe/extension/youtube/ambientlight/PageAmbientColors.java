@@ -611,6 +611,11 @@ public final class PageAmbientColors {
             // The page color, a darker one, and a slightly raised one, which is drawn as a
             // translucent fill, as the Enhanced ambient mode does on the watch page.
             final int replacement = AmbientLightMath.seeThroughColor(color, pageColor, pageColor);
+            if (drawable.getBounds().width() >= 400) {
+                Logger.printDebug(() -> "Page ambient colors DEBUG litho color: " + describe(drawable)
+                        + " color: " + Integer.toHexString(color) + " -> " + Integer.toHexString(replacement)
+                        + " main: " + (Looper.myLooper() == Looper.getMainLooper()));
+            }
             if (Looper.myLooper() != Looper.getMainLooper()) {
                 if (replacement != color) {
                     final Drawable pending = drawable;
@@ -696,6 +701,146 @@ public final class PageAmbientColors {
             chooseColorAgain(drawable);
         }
     }
+
+    // region DEBUG (temporary diagnostics, removed before the PR)
+    private static long lastDebugDump;
+
+    private static void debugDumpDrawables(View root) {
+        final long now = SystemClock.uptimeMillis();
+        if (now - lastDebugDump < 2000) return;
+        lastDebugDump = now;
+        try {
+            final int limit = Math.round(root.getRootView().getHeight() * REACH);
+            List<String> lines = new ArrayList<>();
+            debugDumpView(root, root.getWidth() / 2, limit, lines, 0);
+            Logger.printDebug(() -> "Page ambient colors DEBUG dump (" + lines.size() + "):\n"
+                    + String.join("\n", lines));
+        } catch (Exception ex) {
+            Logger.printException(() -> "debugDumpDrawables failure", ex);
+        }
+    }
+
+    private static void debugDumpView(View view, int minWidth, int limit, List<String> lines, int depth) {
+        if (depth > MAX_PAGE_DEPTH || lines.size() > 120 || !view.isShown()) return;
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        if (location[1] > limit || location[1] + view.getHeight() < 0) return;
+        if (view.getWidth() >= minWidth) {
+            List<Drawable> drawables = new ArrayList<>();
+            collectDrawables(view, drawables);
+            Drawable background = view.getBackground();
+            if (background != null || !drawables.isEmpty()) {
+                StringBuilder builder = new StringBuilder();
+                builder.append(depth).append(' ').append(view.getClass().getName());
+                if (view.getId() != View.NO_ID) {
+                    try {
+                        builder.append(" #").append(view.getResources().getResourceEntryName(view.getId()));
+                    } catch (Exception ignored) {
+                        builder.append(" #").append(view.getId());
+                    }
+                }
+                builder.append(' ').append(location[0]).append(',').append(location[1])
+                        .append(' ').append(view.getWidth()).append('x').append(view.getHeight())
+                        .append(" layer: ").append(view.getLayerType());
+                if (background != null) builder.append("\n   bg ").append(describe(background));
+                for (Drawable drawable : drawables) {
+                    if (drawable == background) continue;
+                    if (drawable.getBounds().width() < minWidth) continue;
+                    builder.append("\n   d ").append(describe(drawable));
+                }
+                lines.add(builder.toString());
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                debugDumpView(group.getChildAt(i), minWidth, limit, lines, depth + 1);
+            }
+        }
+    }
+
+    private static String describe(Drawable drawable) {
+        StringBuilder builder = new StringBuilder(drawable.getClass().getName());
+        builder.append(' ').append(drawable.getBounds().toShortString())
+                .append(" a=").append(drawable.getAlpha());
+        if (drawable instanceof ColorDrawable color) {
+            builder.append(" color=").append(Integer.toHexString(color.getColor()));
+        } else if (drawable instanceof GradientDrawable gradient) {
+            ColorStateList color = gradient.getColor();
+            if (color != null) builder.append(" color=").append(Integer.toHexString(color.getDefaultColor()));
+            int[] colors = gradient.getColors();
+            if (colors != null) {
+                builder.append(" colors=");
+                for (int c : colors) builder.append(Integer.toHexString(c)).append(' ');
+            }
+            builder.append(" orientation=").append(gradient.getOrientation());
+        }
+        if (lithoSeeThrough.containsKey(drawable)) builder.append(" SEE-THROUGH");
+        if (lithoPending.containsKey(drawable)) builder.append(" PENDING");
+        return builder.toString();
+    }
+
+    /** Drawables in the fields of a view (Litho mount items), one and two levels deep. */
+    private static void collectDrawables(View view, List<Drawable> out) {
+        for (Class<?> type = view.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
+            if (type.getName().startsWith("android.")) continue;
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+                try {
+                    field.setAccessible(true);
+                    collectFrom(field.get(view), out, 0);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private static void collectFrom(Object value, List<Drawable> out, int depth) {
+        if (value == null || depth > 4 || out.size() > 40) return;
+        if (value instanceof Drawable drawable) {
+            if (!out.contains(drawable)) out.add(drawable);
+            return;
+        }
+        if (value instanceof View || value instanceof String || value instanceof Number) return;
+        if (value instanceof Iterable<?> iterable) {
+            for (Object item : iterable) collectFrom(item, out, depth + 1);
+            return;
+        }
+        if (value instanceof Object[] array) {
+            for (Object item : array) collectFrom(item, out, depth + 1);
+            return;
+        }
+        if (value instanceof Map<?, ?> map) {
+            for (Object item : map.values()) collectFrom(item, out, depth + 1);
+            return;
+        }
+        Class<?> type = value.getClass();
+        final String name = type.getName();
+        if (!(value instanceof android.util.SparseArray<?>)
+                && (name.startsWith("java.") || name.startsWith("android.") || name.startsWith("kotlin."))) {
+            return;
+        }
+        try {
+            java.lang.reflect.Method size = type.getMethod("size");
+            java.lang.reflect.Method valueAt = type.getMethod("valueAt", int.class);
+            final int count = (int) size.invoke(value);
+            for (int i = 0; i < count && i < 100; i++) collectFrom(valueAt.invoke(value, i), out, depth + 1);
+            return;
+        } catch (Exception ignored) {
+        }
+        if (depth >= 3) return;
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+                try {
+                    field.setAccessible(true);
+                    Object item = field.get(value);
+                    if (item instanceof Drawable || depth <= 1) collectFrom(item, out, depth + 1);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+    // endregion
 
     private static boolean isInsideOtherPage(View view, View root) {
         for (PageLight light : lights.values()) {
@@ -1355,6 +1500,7 @@ public final class PageAmbientColors {
                 if (activity == null) return;
                 Window window = activity.getWindow();
                 final int windowHeight = root.getRootView().getHeight();
+                debugDumpDrawables(root);
 
                 Rect rect = new Rect();
                 if (!root.getGlobalVisibleRect(rect)) return;
