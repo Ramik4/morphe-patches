@@ -148,6 +148,12 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ne kart host'unun ne de genişliği yarıdan büyük bir drawable'ın içinde: başka görünüm (ImageView içeriği, foreground?) çiziyor.
   Commit `1268b6de8`: ilk küçük resmin 40/150/300 px altında probe (çizim sırasıyla görünümler, bg/fg/image, Litho drawable'ları,
   ekrandaki renk). Test APK run 47862960661 (#219).
+- Test #219 probe: bant, küçük resmin hemen altındaki 1260x263 **ImageView** (Litho bitmap drawable `vsf`): yeni A/B kartlarının küçük
+  resmin altını bulanıklaştırıp kart rengine soldurduğu resim. Kart dolgusu saydam olunca açık temada beyaz bant + keskin kenar.
+  Commit **`8c166ac07`** (teşhis kodu çıktı, dosya upstream + düzeltme): ışıklı sayfada sayfa genişliğinde, alçak (≤ genişliğin %30'u),
+  aynı satırda bir küçük resmin hemen altındaki ImageView'e `ThumbnailBlurFade` ön planı (DST_IN dikey gradyan, %15'ten sonra
+  saydamlaşıyor) + donanım katmanı; Litho görünümü başka resme kullanınca kaldırılıyor. Debug log "Page ambient colors fades a
+  thumbnail blur:". Test APK run 47878630365 (#220).
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
