@@ -126,7 +126,7 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
-### 2026-12-07: Interface ambient colors ana sayfa/Abonelikler'de parça parça (upstream issue 6032)
+### 2026-12-07: Interface ambient colors ana sayfa/Abonelikler'de parça parça (upstream issue 6032, PR 6076)
 
 - **Bildirim:** YouTube 21.49.124, 2.6.0-dev.3, açık tema. Işık kartların arasında görünüyor, küçük resimlerin altındaki başlık
   alanları beyaz/gri bant (keskin kenar, avatarın ortasında bitiyor; mor avatarlı kartta lavanta). Başka kullanıcı: "feed
@@ -173,6 +173,8 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   statik `DST_IN`, `drawOverlay` javadoc'u yerinde). PR dalı **`fix/interface-ambient-colors-feed-cards`** (`436d78a83`, tek commit,
   upstream `dev` `81be707c4` üzerinde, çakışmasız); çalışma dalı `fix/interface-ambient-colors-21-49` geçmiş olarak duruyor. Derleme
   kontrolü test APK run 47940546745 (#225). Karşılaştırma bağlantısı verildi (Closes 6032), PR'ı kullanıcı açacak.
+- **PR açıldı (2026-12-08): upstream PR 6076** (dal `fix/interface-ambient-colors-feed-cards`), bakımcı incelemesi bekleniyor. Dala
+  bakımcı push ederse yerel commit'ten önce `origin`'den çekilir.
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
