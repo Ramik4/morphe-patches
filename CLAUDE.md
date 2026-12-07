@@ -172,10 +172,9 @@ Durumlar günlükteki son kayda göre; "birleşti" yazanlar upstream `dev` geçm
   beyaz panel PR 4447 upstream `dev`'de birleşti. Test dalları (`test/glass-room-field`, `test/glass-shorts-light`) gereksiz.
 - **2026-11-02 Navigation bar cam stili:** PR 4338 (opaklık kaydırıcısı dahil) ve uzamış kapsül düzeltmesi PR 4426
   birleşti. Açık: bir kullanıcıda "tema yaması hariç tutulunca açılışta çökme"; cam koduyla bağı görünmüyor, logcat gerekli.
-- **2026-11-02 Copy text (seçilebilir metin):** PR 4317 açıldı, dal `ccr-88e9ea31-1yc38m`. Bağlantılar YouTube'da
-  göründüğü gibi kısaltılmış kalıyor (kullanıcı kararı).
-- **2026-11-01 Patches update notice, dev sürümleri ayarı:** PR 4178, dal `feat/patch-update-notification`; yorumculara
-  yanıt metni verildi.
+- **2026-11-02 Copy text (seçilebilir metin):** PR 4317 birleşti. Bağlantılar YouTube'da göründüğü gibi kısaltılmış
+  kalıyor (kullanıcı kararı).
+- **2026-11-01 Patches update notice, dev sürümleri ayarı:** PR 4178 birleşti.
 - **2026-10-29 RYD akış beğeni rozeti kararlılığı:** dal `fix/feed-engagement-counts` (`dd9240f0`), karşılaştırma
   bağlantısı verildi. Yana kaydırmalı raflarda rozet yok (tasarım gereği, eklenmeyecek).
 - **2026-10-29 Feed video actions düzeltmeleri:** dal `fix/feed-video-actions` (`a647f8ae`), PR açıldı. Açık: Abonelikler'de
@@ -185,6 +184,6 @@ Durumlar günlükteki son kayda göre; "birleşti" yazanlar upstream `dev` geçm
 - **2026-10-29 Translate posts:** dal `feat/post-translate` (`c97cc4ef`), birleşti.
 - **2026-10-26 Channel search gönderi araması:** dal `feat/channel-search-posts` (`ea883c862`), PR'ı kullanıcı açacaktı.
 - **2026-10-23 Download post images:** dal `feat/post-image-download`, PR açıldı ve birleşti.
-- **2026-10-22 Search comments:** PR 3942 (dal `ccr-511e3576-s4c9y4`), bakımcı incelemesi bekleniyordu.
+- **2026-10-22 Search comments:** PR 3942 birleşti.
 - **Fork `dev` dalında upstream'de olmayan 2 commit:** `28efd7a4` (RYD inset thumbnail ve kanal gönderileri),
   `d8d3286f` (Feed video actions yatay ızgara). Kullanıcının mı, çalışma dallarına katılacak mı belli değil.
