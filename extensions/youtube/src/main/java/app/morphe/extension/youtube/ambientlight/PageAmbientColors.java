@@ -715,6 +715,15 @@ public final class PageAmbientColors {
             debugDumpView(root, root.getWidth() / 2, limit, lines, 0);
             Logger.printDebug(() -> "Page ambient colors DEBUG dump (" + lines.size() + "):\n"
                     + String.join("\n", lines));
+            View thumbnail = findThumbnailBelowTop(root, root.getWidth() * 9 / 10, limit);
+            if (thumbnail != null) {
+                int[] location = new int[2];
+                thumbnail.getLocationInWindow(location);
+                final int bottom = location[1] + thumbnail.getHeight();
+                for (int dy : new int[]{40, 150, 300}) {
+                    debugProbe("thumbnail+" + dy, 20, bottom + dy);
+                }
+            }
         } catch (Exception ex) {
             Logger.printException(() -> "debugDumpDrawables failure", ex);
         }
@@ -778,6 +787,90 @@ public final class PageAmbientColors {
         if (lithoSeeThrough.containsKey(drawable)) builder.append(" SEE-THROUGH");
         if (lithoPending.containsKey(drawable)) builder.append(" PENDING");
         return builder.toString();
+    }
+
+    @Nullable
+    private static View findThumbnailBelowTop(View view, int minWidth, int limit) {
+        if (!view.isShown()) return null;
+        if (view instanceof ImageView && view.getWidth() >= minWidth && view.getHeight() > view.getWidth() / 3) {
+            int[] location = new int[2];
+            view.getLocationInWindow(location);
+            final int bottom = location[1] + view.getHeight();
+            if (location[1] > 0 && bottom + 300 < limit) return view;
+            return null;
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                View found = findThumbnailBelowTop(group.getChildAt(i), minWidth, limit);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /** The views drawn at a point of the window, in the order they are drawn, and the color shown there. */
+    private static void debugProbe(String label, int x, int y) {
+        Activity activity = Utils.getActivity();
+        if (activity == null) return;
+        Window window = activity.getWindow();
+        List<String> found = new ArrayList<>();
+        debugProbe(window.getDecorView(), x, y, found, 0);
+        Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        PixelCopy.request(window, new Rect(x, y, x + 1, y + 1), bitmap, result -> {
+            final String shown = result == PixelCopy.SUCCESS ? Integer.toHexString(bitmap.getPixel(0, 0)) : "?";
+            bitmap.recycle();
+            Logger.printDebug(() -> "Page ambient colors DEBUG probe " + label + " " + x + "," + y
+                    + " screen: " + shown + "\n" + String.join("\n", found));
+        }, handler);
+    }
+
+    private static void debugProbe(View view, int x, int y, List<String> found, int depth) {
+        if (found.size() >= 80 || view.getVisibility() != View.VISIBLE) return;
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        if (x < location[0] || x >= location[0] + view.getWidth()
+                || y < location[1] || y >= location[1] + view.getHeight()) {
+            return;
+        }
+        StringBuilder builder = new StringBuilder();
+        builder.append(depth).append(' ').append(view.getClass().getName());
+        if (view.getId() != View.NO_ID) {
+            try {
+                builder.append(" #").append(view.getResources().getResourceEntryName(view.getId()));
+            } catch (Exception ignored) {
+                builder.append(" #").append(view.getId());
+            }
+        }
+        builder.append(' ').append(location[0]).append(',').append(location[1]).append(' ')
+                .append(view.getWidth()).append('x').append(view.getHeight());
+        if (view.getAlpha() < 1f) builder.append(" alpha=").append(view.getAlpha());
+        if (view.getElevation() != 0 || view.getTranslationZ() != 0) {
+            builder.append(" z=").append(view.getElevation()).append('+').append(view.getTranslationZ());
+        }
+        if (view.getClipToOutline()) builder.append(" clipToOutline");
+        if (view.getLayerType() != View.LAYER_TYPE_NONE) builder.append(" layer=").append(view.getLayerType());
+        if (view.willNotDraw()) builder.append(" willNotDraw");
+        if (view.getBackground() != null) builder.append("\n   bg ").append(describe(view.getBackground()));
+        if (view.getForeground() != null) builder.append("\n   fg ").append(describe(view.getForeground()));
+        if (view instanceof ImageView image && image.getDrawable() != null) {
+            builder.append("\n   image ").append(describe(image.getDrawable()))
+                    .append(" tint=").append(image.getImageTintList()).append(" filter=").append(image.getColorFilter());
+        }
+        List<Drawable> drawables = new ArrayList<>();
+        collectDrawables(view, drawables);
+        for (Drawable drawable : drawables) {
+            if (drawable == view.getBackground() || drawable == view.getForeground()) continue;
+            Rect bounds = drawable.getBounds();
+            if (!bounds.contains(x - location[0], y - location[1])) continue;
+            builder.append("\n   d ").append(describe(drawable));
+            describeFields(drawable, builder, "     ", 0);
+        }
+        found.add(builder.toString());
+        if (view instanceof ViewGroup group) {
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                debugProbe(group.getChildAt(i), x, y, found, depth + 1);
+            }
+        }
     }
 
     /** The fields of a drawable: inner drawables, paints, shaders and colors. */
