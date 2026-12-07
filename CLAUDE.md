@@ -142,48 +142,46 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 
 ### Önceki işler (özet; ayrıntı `docs/is-gunlugu-arsiv.md`)
 
-Durumlar günlükteki son kayda göre; "birleşti" yazanlar upstream `dev` geçmişinde doğrulandı (2026-12-08).
+Upstream PR durumları 2026-12-08'de doğrulandı (6076 dışında açık PR yok).
 
-- **2026-11-29 Interface ambient colors (ana sayfa/kanal ışığı) ve Shorts ambient mode:** Shorts PR 5946 ve sayfalar PR 5968 birleşti
-  (bakımcı sadeleştirdi; dersleri Kalıcı notlarda). Çalışma dalı `claude/ambient-colors-continuation-cbu5ph`.
-- **2026-11-28 Shorts action buttons (Temiz ekran ve İndir düğmeleri):** PR 5546 birleşti (+ duraklama katmanı düğmeleri varsayılan açık).
-- **2026-11-25 Glass menus pil tasarrufu, açılış geçişi, "Lütfen bekleyin" penceresi:** dal `fix/glass-menus-battery-saver` (`2a62a1add`),
-  karşılaştırma bağlantısı verildi; Amoled test ortamı ve `morphe-test/settings.json` notları arşivde.
-- **2026-11-21 Glass menus alttaki menülerde boşluk:** PR 5128 birleşti. Yorum kutusunda titreme düzeltmesi dal
-  `fix/glass-menus-litho-flicker` (`cd16dac28`), bağlantı verildi. RLX tarafı (rlx PR 20, 21) birleşti.
-- **2026-11-18 Cam navigasyon çubuğu alt boşluk ve kenar çizgisi:** PR 4975 birleşti; 3 tuşlu gezinmede oda düzeltmesi dal
-  `fix/glass-bar-bottom-margin-room` (`a5e186eb9`), bağlantı verildi.
+- **2026-11-29 Interface ambient colors (ana sayfa/kanal ışığı) ve Shorts ambient mode:** PR 5946 ve 5968 birleşti (bakımcı
+  sadeleştirdi; dersleri Kalıcı notlarda).
+- **2026-11-28 Shorts action buttons (Temiz ekran ve İndir düğmeleri):** PR 5546 birleşti.
+- **2026-11-25 Glass menus pil tasarrufu, açılış geçişi, "Lütfen bekleyin":** PR 5324 birleşti. Amoled test ortamı ve
+  `morphe-test/settings.json` notları arşivde.
+- **2026-11-21 Glass menus:** PR 5107 (asıl yama), 5128 (alttaki menülerde boşluk), 5130 (yorum kutusunda titreme) birleşti.
+  RLX tarafı (rlx PR 20, 21) birleşti; RLX kendi Glass menus'unu taşıyor, Morphe ile eşitlenirken kaldırılmalı (arşivde).
+- **2026-11-18 Cam navigasyon çubuğu:** PR 4975 (alt boşluk, kenar çizgisi), 4991 (3 tuşlu gezinmede oda), 4971 (gizli mod,
+  issue 4907) birleşti.
 - **2026-11-18 Gönderi çevirisi metin boyutu:** PR 4972 birleşti.
 - **2026-11-18 Akış önizlemesinde rozetler ve Daha sonra izle:** PR 4973 birleşti.
-- **2026-11-18 Gizli modda cam çubuk (issue 4907):** PR 4971 birleşti.
-- **2026-11-15 Cam çubuk bulanık değil (issue 4831):** kod değişikliği yok; Android 14+ ve donanım hızlandırma gerekiyor, bilgi istendi.
-- **2026-11-15 YT Music 9.30.53 cam mini oynatıcı (issue 4799):** dal `fix/music-glass-bar` (`9cb462437`); issue upstream 5117 ile düzeldi.
-- **2026-11-15 Gönderi indirme düğmesi, farklı diller (issue 4660):** dal `fix/post-image-share-label` (`26618e3a0`), bağlantı verildi.
-- **2026-11-15 Canlı yayından sonra Shorts'ta Hız yok (issue 4759):** dal `fix/shorts-live-chat-panel` (`7c346d5fc`), bağlantı verildi.
-- **2026-11-15 YT Music Beğenilenler Oynat düğmesi (issue 4693):** dal `fix/music-liked-play-button` (`488dd84c5`), bağlantı verildi.
+- **2026-11-15 Cam çubuk bulanık değil (issue 4831):** kod değişikliği yok; Android 14+ ve donanım hızlandırma gerekiyor.
+- **2026-11-15 YT Music 9.30.53 cam mini oynatıcı (issue 4799):** dal `fix/music-glass-bar`, PR açılmadı; issue upstream 5117 ile düzeldi.
+- **2026-11-15 Gönderi indirme düğmesi, farklı diller (issue 4660):** PR 4864 birleşti.
+- **2026-11-15 Canlı yayından sonra Shorts'ta Hız yok (issue 4759):** PR 4893 birleşti.
+- **2026-11-15 YT Music Beğenilenler Oynat düğmesi (issue 4693):** PR 4857 birleşti.
 - **2026-11-15 Kart düzeninde Daha sonra izle düğmesi (issue 4802):** PR 4854 birleşti.
-- **2026-11-14 Abonelikler Shorts rafında menü (issue 4814):** hata değil, kullanıcının "Feed flyout menu filter" ayarı; kod değişikliği yok.
-- **2026-11-13 Minimal mini oynatıcı cam görünümü:** dal `feat/glass-miniplayer` (`27c6c5c7f`), bağlantı verildi.
-- **2026-11-13 Küçük resimde izlenme ve beğeni tek satırda (RYD):** dal `feat/feed-like-count-position` (2 commit), PR'ı kullanıcı açtı.
-- **2026-11-07 Hızlı indir kalite menüsü (YTindir):** PR 4539 açıldı, bakımcı düzenledi; upstream `dev`'de görünmüyor. Modda
+- **2026-11-14 Abonelikler Shorts rafında menü (issue 4814):** hata değil, kullanıcının "Feed flyout menu filter" ayarı.
+- **2026-11-13 Glass minimal miniplayer:** PR 4801 birleşti.
+- **2026-11-13 Küçük resimde izlenme ve beğeni tek satırda (RYD):** PR 4776 birleşti.
+- **2026-11-07 Hızlı indir kalite menüsü (YTindir):** PR 4539 birleşmeden kapandı. Modda
   `addons/morphe/quick-download-quality-menu.patch` olarak var (yt-morphe).
 - **2026-11-07 YouTube Music cam navigasyon çubuğu:** PR 4542 birleşti.
-- **2026-11-05 Glass navigation bar düzeltmeleri:** 3 tuşlu gezinmede uzama (issue 4443) PR 4452 ve açık temada Shorts
-  beyaz panel PR 4447 upstream `dev`'de birleşti. Test dalları (`test/glass-room-field`, `test/glass-shorts-light`) gereksiz.
-- **2026-11-02 Navigation bar cam stili:** PR 4338 (opaklık kaydırıcısı dahil) ve uzamış kapsül düzeltmesi PR 4426
-  birleşti. Açık: bir kullanıcıda "tema yaması hariç tutulunca açılışta çökme"; cam koduyla bağı görünmüyor, logcat gerekli.
-- **2026-11-02 Copy text (seçilebilir metin):** PR 4317 birleşti. Bağlantılar YouTube'da göründüğü gibi kısaltılmış
-  kalıyor (kullanıcı kararı).
-- **2026-11-01 Patches update notice, dev sürümleri ayarı:** PR 4178 birleşti.
-- **2026-10-29 RYD akış beğeni rozeti kararlılığı:** dal `fix/feed-engagement-counts` (`dd9240f0`), karşılaştırma
-  bağlantısı verildi. Yana kaydırmalı raflarda rozet yok (tasarım gereği, eklenmeyecek).
-- **2026-10-29 Feed video actions düzeltmeleri:** dal `fix/feed-video-actions` (`a647f8ae`), PR açıldı. Açık: Abonelikler'de
-  uzun kalınca kartlar arası boşluk kapanıyor (kaynağı belli değil, muhtemelen upstream "Feed card layout").
-- **2026-10-29 Download post images kararsız eşleşme:** dal `fix/post-image-download` (`01b648cf`). Asıl yama ve
-  Translate posts PR'ları bakımcı tarafından birleştirildi.
-- **2026-10-29 Translate posts:** dal `feat/post-translate` (`c97cc4ef`), birleşti.
-- **2026-10-26 Channel search gönderi araması:** dal `feat/channel-search-posts` (`ea883c862`), PR'ı kullanıcı açacaktı.
-- **2026-10-23 Download post images:** dal `feat/post-image-download`, PR açıldı ve birleşti.
+- **2026-11-05 Glass navigation bar düzeltmeleri:** PR 4452 (3 tuşlu gezinmede uzama, issue 4443) ve 4447 (açık temada Shorts
+  beyaz panel) birleşti.
+- **2026-11-02 Navigation bar cam stili:** PR 4338 ve 4426 birleşti. Açık: bir kullanıcıda "tema yaması hariç tutulunca açılışta
+  çökme"; cam koduyla bağı görünmüyor, logcat gerekli.
+- **2026-11-02 Copy text (seçilebilir metin):** PR 4317 birleşti.
+- **2026-11-01 Patches update notice:** PR 4178 birleşti.
+- **2026-10-29 RYD akış beğeni rozeti kararlılığı:** PR 4176 birleşti. Yana kaydırmalı raflarda rozet yok (tasarım gereği).
+- **2026-10-29 Feed video actions düzeltmeleri:** PR 4172 birleşti. Açık: Abonelikler'de uzun kalınca kartlar arası boşluk
+  kapanıyor (kaynağı belli değil, muhtemelen upstream "Feed card layout").
+- **2026-10-29 Download post images eşleşme:** PR 4167 birleşti.
+- **2026-10-29 Translate posts:** PR 4163 birleşti.
+- **2026-10-26 Channel search gönderi araması:** PR 4078 birleşti.
+- **2026-10-23 Download post images:** PR 3966 birleşti.
 - **2026-10-22 Search comments:** PR 3942 birleşti.
+- **Ekim ortası:** Feed video actions (3758), Feed view count (3862), RYD feed like count (3786), Quick download on tap (3883),
+  Shorts menüsünde hız (3982) ve indirme (4099), diğer küçük düzeltmeler (3874, 3875, 3882, 3902) birleşti.
 - **Fork `dev` dalında upstream'de olmayan 2 commit:** `28efd7a4` (RYD inset thumbnail ve kanal gönderileri),
   `d8d3286f` (Feed video actions yatay ızgara). Kullanıcının mı, çalışma dallarına katılacak mı belli değil.
