@@ -121,6 +121,12 @@ public final class PageAmbientColors {
     private static final int THUMBNAIL_BLUR_GAP = 2;
     /** Where the image below a thumbnail starts to fade out. */
     private static final float BLUR_FADE_START = 0.15f;
+    /** Not a blurred image of a thumbnail. */
+    private static final int BLUR_NONE = 0;
+    /** Right below the thumbnail, the image fades its bottom into the card. */
+    private static final int BLUR_BELOW_THUMBNAIL = 1;
+    /** Further down, the image is the background of the metadata of the card. */
+    private static final int BLUR_BEHIND_METADATA = 2;
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static final Map<Object, Page> fragmentPages = new WeakHashMap<>();
@@ -143,8 +149,13 @@ public final class PageAmbientColors {
     private static final Runnable checkHandoverRunnable = PageAmbientColors::checkHandover;
     /** Views at the top of the page whose background is drawn with the glow over it. */
     private static final Map<View, Boolean> overlayViews = new WeakHashMap<>();
+    /** Where the views with the glow were when they were drawn last. */
+    private static final Map<View, Long> drawnLocations = new WeakHashMap<>();
+    /** Blurred images of the thumbnails in the cards, and the fades over them. */
+    private static final Map<ImageView, ThumbnailBlurFade> thumbnailBlurs = new WeakHashMap<>();
 
     private static final PorterDuffXfermode SRC_ATOP = new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP);
+    private static final PorterDuffXfermode DST_IN = new PorterDuffXfermode(PorterDuff.Mode.DST_IN);
 
     /**
      * The blur behind the bar at the top of a page, shown once the page is scrolled. It blurs
@@ -704,7 +715,6 @@ public final class PageAmbientColors {
             chooseColorAgain(drawable);
         }
     }
-
 
     private static boolean isInsideOtherPage(View view, View root) {
         for (PageLight light : lights.values()) {
@@ -1610,16 +1620,6 @@ public final class PageAmbientColors {
         }
     }
 
-    /** Blurred images of the thumbnails in the cards, and the fades over them. */
-    private static final Map<ImageView, ThumbnailBlurFade> thumbnailBlurs = new WeakHashMap<>();
-
-    /** Not a blurred image of a thumbnail. */
-    private static final int BLUR_NONE = 0;
-    /** Right below the thumbnail, the image fades its bottom into the card. */
-    private static final int BLUR_BELOW_THUMBNAIL = 1;
-    /** Further down, the image is the background of the metadata of the card. */
-    private static final int BLUR_BEHIND_METADATA = 2;
-
     /**
      * The cards of a newer A/B test show a blurred image of the bottom of the thumbnail, that
      * fades into the color of the card, right below the thumbnail or behind the metadata. The
@@ -1636,8 +1636,6 @@ public final class PageAmbientColors {
         view.setForeground(fade);
         // The fade takes away from what the view draws, and not from the page under it.
         view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        Logger.printDebug(() -> "Page ambient colors fades a thumbnail blur: " + view.getWidth() + "x"
-                + view.getHeight() + " kind: " + kind);
     }
 
     /** Litho uses its image views again for other images. */
@@ -1726,7 +1724,7 @@ public final class PageAmbientColors {
         ThumbnailBlurFade(View view, int kind) {
             viewRef = new WeakReference<>(view);
             this.kind = kind;
-            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            paint.setXfermode(DST_IN);
         }
 
         @Override
@@ -1787,17 +1785,6 @@ public final class PageAmbientColors {
 
     private static final int[] pageLocation = new int[2];
 
-    /**
-     * Draws the background with the part of the glow of the page behind it over it.
-     *
-     * @param opaque      Fill the bounds with the page color and the glow, whatever the background is,
-     *                    as a toolbar the content of the page is scrolled under.
-     * @param outsidePage Only around the page, which draws the glow itself, as the window
-     *                    background under the status bar.
-     */
-    /** Where the views with the glow were when they were drawn last. */
-    private static final Map<View, Long> drawnLocations = new WeakHashMap<>();
-
     private static long packLocation(int[] location) {
         return ((long) location[0] << 32) | (location[1] & 0xFFFFFFFFL);
     }
@@ -1816,6 +1803,14 @@ public final class PageAmbientColors {
         }
     }
 
+    /**
+     * Draws the background with the part of the glow of the page behind it over it.
+     *
+     * @param opaque      Fill the bounds with the page color and the glow, whatever the background is,
+     *                    as a toolbar the content of the page is scrolled under.
+     * @param outsidePage Only around the page, which draws the glow itself, as the window
+     *                    background under the status bar.
+     */
     private static void drawOverlay(Canvas canvas, @Nullable View view, @Nullable Drawable original, Rect bounds,
                                     boolean opaque, boolean outsidePage) {
         if (original != null) {
