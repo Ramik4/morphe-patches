@@ -1649,7 +1649,8 @@ public final class PageAmbientColors {
     private static boolean isThumbnailBlur(ImageView view, View root) {
         final int width = view.getWidth();
         final int height = view.getHeight();
-        if (view.getDrawable() == null || width < root.getWidth() * THUMBNAIL_WIDTH_FRACTION
+        // Also before its image is loaded, which does not lay out the page again.
+        if (width < root.getWidth() * THUMBNAIL_WIDTH_FRACTION
                 || height <= 0 || height > width * MAX_BLUR_HEIGHT_FRACTION) {
             return false;
         }
