@@ -619,11 +619,6 @@ public final class PageAmbientColors {
             // The page color, a darker one, and a slightly raised one, which is drawn as a
             // translucent fill, as the Enhanced ambient mode does on the watch page.
             final int replacement = AmbientLightMath.seeThroughColor(color, pageColor, pageColor);
-            if (drawable.getBounds().width() >= 400) {
-                Logger.printDebug(() -> "Page ambient colors DEBUG litho color: " + describe(drawable)
-                        + " color: " + Integer.toHexString(color) + " -> " + Integer.toHexString(replacement)
-                        + " main: " + (Looper.myLooper() == Looper.getMainLooper()));
-            }
             if (Looper.myLooper() != Looper.getMainLooper()) {
                 if (replacement != color) {
                     final Drawable pending = drawable;
@@ -710,290 +705,6 @@ public final class PageAmbientColors {
         }
     }
 
-    // region DEBUG (temporary diagnostics, removed before the PR)
-    private static long lastDebugDump;
-
-    private static void debugDumpDrawables(View root) {
-        final long now = SystemClock.uptimeMillis();
-        if (now - lastDebugDump < 2000) return;
-        lastDebugDump = now;
-        try {
-            final int limit = Math.round(root.getRootView().getHeight() * REACH);
-
-
-            View thumbnail = findThumbnailBelowTop(root, root.getWidth() * 9 / 10, limit);
-            if (thumbnail != null) {
-                int[] location = new int[2];
-                thumbnail.getLocationInWindow(location);
-                final int bottom = location[1] + thumbnail.getHeight();
-                for (int dy : new int[]{150, 300, 380, 450}) {
-                    debugProbe("thumbnail+" + dy, 20, bottom + dy);
-                    debugProbe("thumbnail+" + dy, root.getWidth() / 2, bottom + dy);
-                }
-            }
-        } catch (Exception ex) {
-            Logger.printException(() -> "debugDumpDrawables failure", ex);
-        }
-    }
-
-    private static void debugDumpView(View view, int minWidth, int limit, List<String> lines, int depth) {
-        if (depth > MAX_PAGE_DEPTH || lines.size() > 120 || !view.isShown()) return;
-        int[] location = new int[2];
-        view.getLocationInWindow(location);
-        if (location[1] > limit || location[1] + view.getHeight() < 0) return;
-        if (view.getWidth() >= minWidth) {
-            List<Drawable> drawables = new ArrayList<>();
-            collectDrawables(view, drawables);
-            Drawable background = view.getBackground();
-            if (background != null || !drawables.isEmpty()) {
-                StringBuilder builder = new StringBuilder();
-                builder.append(depth).append(' ').append(view.getClass().getName());
-                if (view.getId() != View.NO_ID) {
-                    try {
-                        builder.append(" #").append(view.getResources().getResourceEntryName(view.getId()));
-                    } catch (Exception ignored) {
-                        builder.append(" #").append(view.getId());
-                    }
-                }
-                builder.append(' ').append(location[0]).append(',').append(location[1])
-                        .append(' ').append(view.getWidth()).append('x').append(view.getHeight())
-                        .append(" layer: ").append(view.getLayerType());
-                if (background != null) builder.append("\n   bg ").append(describe(background));
-                for (Drawable drawable : drawables) {
-                    if (drawable == background) continue;
-                    if (drawable.getBounds().width() < minWidth) continue;
-                    builder.append("\n   d ").append(describe(drawable));
-                    describeFields(drawable, builder, "     ", 0);
-                }
-                lines.add(builder.toString());
-            }
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                debugDumpView(group.getChildAt(i), minWidth, limit, lines, depth + 1);
-            }
-        }
-    }
-
-    private static String describe(Drawable drawable) {
-        StringBuilder builder = new StringBuilder(drawable.getClass().getName());
-        builder.append(' ').append(drawable.getBounds().toShortString())
-                .append(" a=").append(drawable.getAlpha());
-        if (drawable instanceof ColorDrawable color) {
-            builder.append(" color=").append(Integer.toHexString(color.getColor()));
-        } else if (drawable instanceof GradientDrawable gradient) {
-            ColorStateList color = gradient.getColor();
-            if (color != null) builder.append(" color=").append(Integer.toHexString(color.getDefaultColor()));
-            int[] colors = gradient.getColors();
-            if (colors != null) {
-                builder.append(" colors=");
-                for (int c : colors) builder.append(Integer.toHexString(c)).append(' ');
-            }
-            builder.append(" orientation=").append(gradient.getOrientation());
-        }
-        if (lithoSeeThrough.containsKey(drawable)) builder.append(" SEE-THROUGH");
-        if (lithoPending.containsKey(drawable)) builder.append(" PENDING");
-        return builder.toString();
-    }
-
-    @Nullable
-    private static View findThumbnailBelowTop(View view, int minWidth, int limit) {
-        if (!view.isShown()) return null;
-        if (view instanceof ImageView && view.getWidth() >= minWidth && view.getHeight() > view.getWidth() / 3) {
-            int[] location = new int[2];
-            view.getLocationInWindow(location);
-            final int bottom = location[1] + view.getHeight();
-            if (location[1] > 0 && bottom + 450 < limit) return view;
-            return null;
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                View found = findThumbnailBelowTop(group.getChildAt(i), minWidth, limit);
-                if (found != null) return found;
-            }
-        }
-        return null;
-    }
-
-    /** The views drawn at a point of the window, in the order they are drawn, and the color shown there. */
-    private static void debugProbe(String label, int x, int y) {
-        Activity activity = Utils.getActivity();
-        if (activity == null) return;
-        Window window = activity.getWindow();
-        List<String> found = new ArrayList<>();
-        debugProbe(window.getDecorView(), x, y, found, 0);
-        Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-        PixelCopy.request(window, new Rect(x, y, x + 1, y + 1), bitmap, result -> {
-            final String shown = result == PixelCopy.SUCCESS ? Integer.toHexString(bitmap.getPixel(0, 0)) : "?";
-            bitmap.recycle();
-            Logger.printDebug(() -> "Page ambient colors DEBUG probe " + label + " " + x + "," + y
-                    + " screen: " + shown + "\n" + String.join("\n", found));
-        }, handler);
-    }
-
-    private static void debugProbe(View view, int x, int y, List<String> found, int depth) {
-        if (found.size() >= 80 || view.getVisibility() != View.VISIBLE) return;
-        int[] location = new int[2];
-        view.getLocationInWindow(location);
-        if (x < location[0] || x >= location[0] + view.getWidth()
-                || y < location[1] || y >= location[1] + view.getHeight()) {
-            return;
-        }
-        StringBuilder builder = new StringBuilder();
-        builder.append(depth).append(' ').append(view.getClass().getName());
-        if (view.getId() != View.NO_ID) {
-            try {
-                builder.append(" #").append(view.getResources().getResourceEntryName(view.getId()));
-            } catch (Exception ignored) {
-                builder.append(" #").append(view.getId());
-            }
-        }
-        builder.append(' ').append(location[0]).append(',').append(location[1]).append(' ')
-                .append(view.getWidth()).append('x').append(view.getHeight());
-        if (view.getAlpha() < 1f) builder.append(" alpha=").append(view.getAlpha());
-        if (view.getElevation() != 0 || view.getTranslationZ() != 0) {
-            builder.append(" z=").append(view.getElevation()).append('+').append(view.getTranslationZ());
-        }
-        if (view.getClipToOutline()) builder.append(" clipToOutline");
-        if (view.getLayerType() != View.LAYER_TYPE_NONE) builder.append(" layer=").append(view.getLayerType());
-        if (view.willNotDraw()) builder.append(" willNotDraw");
-        if (view.getBackground() != null) builder.append("\n   bg ").append(describe(view.getBackground()));
-        if (view.getForeground() != null) builder.append("\n   fg ").append(describe(view.getForeground()));
-        if (view instanceof ImageView image && image.getDrawable() != null) {
-            builder.append("\n   image ").append(describe(image.getDrawable()))
-                    .append(" tint=").append(image.getImageTintList()).append(" filter=").append(image.getColorFilter());
-        }
-        List<Drawable> drawables = new ArrayList<>();
-        collectDrawables(view, drawables);
-        for (Drawable drawable : drawables) {
-            if (drawable == view.getBackground() || drawable == view.getForeground()) continue;
-            Rect bounds = drawable.getBounds();
-            if (!bounds.contains(x - location[0], y - location[1])) continue;
-            builder.append("\n   d ").append(describe(drawable));
-            describeFields(drawable, builder, "     ", 0);
-        }
-        found.add(builder.toString());
-        if (view instanceof ViewGroup group) {
-            for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                debugProbe(group.getChildAt(i), x, y, found, depth + 1);
-            }
-        }
-    }
-
-    /** The fields of a drawable: inner drawables, paints, shaders and colors. */
-    private static void describeFields(Object object, StringBuilder builder, String indent, int depth) {
-        if (depth > 3 || builder.length() > 6000) return;
-        for (Class<?> type = object.getClass(); type != null && type != Object.class
-                && type != Drawable.class; type = type.getSuperclass()) {
-            final boolean framework = type.getName().startsWith("android.");
-            for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers())) continue;
-                try {
-                    field.setAccessible(true);
-                    Object value = field.get(object);
-                    if (value == null) continue;
-                    final String name = type.getSimpleName() + "." + field.getName();
-                    if (value instanceof Drawable inner) {
-                        builder.append('\n').append(indent).append(name).append(" = ").append(describe(inner));
-                        describeFields(inner, builder, indent + "  ", depth + 1);
-                    } else if (value instanceof Paint paint) {
-                        builder.append('\n').append(indent).append(name).append(" paint color=")
-                                .append(Integer.toHexString(paint.getColor())).append(" alpha=").append(paint.getAlpha())
-                                .append(" shader=").append(paint.getShader() == null ? "null" : paint.getShader().getClass().getName())
-                                .append(" xfer=").append(paint.getXfermode());
-                        if (paint.getShader() != null) describeFields(paint.getShader(), builder, indent + "  ", depth + 1);
-                    } else if (value instanceof Shader shader) {
-                        builder.append('\n').append(indent).append(name).append(" shader=").append(shader.getClass().getName());
-                        describeFields(shader, builder, indent + "  ", depth + 1);
-                    } else if (framework && !(object instanceof Shader)) {
-                        // Only the fields of the app's own drawables, and of the shaders.
-                    } else if (value instanceof Integer number) {
-                        builder.append('\n').append(indent).append(name).append(" = ").append(Integer.toHexString(number));
-                    } else if (value instanceof Long || value instanceof Float || value instanceof Boolean) {
-                        builder.append('\n').append(indent).append(name).append(" = ").append(value);
-                    } else if (value instanceof int[] ints) {
-                        builder.append('\n').append(indent).append(name).append(" = [");
-                        for (int i = 0; i < ints.length && i < 12; i++) builder.append(Integer.toHexString(ints[i])).append(' ');
-                        builder.append(']');
-                    } else if (value instanceof float[] floats) {
-                        builder.append('\n').append(indent).append(name).append(" = ").append(java.util.Arrays.toString(floats));
-                    } else if (value instanceof long[] longs) {
-                        builder.append('\n').append(indent).append(name).append(" = [");
-                        for (int i = 0; i < longs.length && i < 12; i++) builder.append(Long.toHexString(longs[i])).append(' ');
-                        builder.append(']');
-                    } else if (!value.getClass().getName().startsWith("java.") && !value.getClass().getName().startsWith("android.")
-                            && !(value instanceof View) && depth < 2) {
-                        builder.append('\n').append(indent).append(name).append(" : ").append(value.getClass().getName());
-                        describeFields(value, builder, indent + "  ", depth + 1);
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-        }
-    }
-
-    /** Drawables in the fields of a view (Litho mount items), one and two levels deep. */
-    private static void collectDrawables(View view, List<Drawable> out) {
-        for (Class<?> type = view.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
-            if (type.getName().startsWith("android.")) continue;
-            for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-                try {
-                    field.setAccessible(true);
-                    collectFrom(field.get(view), out, 0);
-                } catch (Exception ignored) {
-                }
-            }
-        }
-    }
-
-    private static void collectFrom(Object value, List<Drawable> out, int depth) {
-        if (value == null || depth > 4 || out.size() > 40) return;
-        if (value instanceof Drawable drawable) {
-            if (!out.contains(drawable)) out.add(drawable);
-            return;
-        }
-        if (value instanceof View || value instanceof String || value instanceof Number) return;
-        if (value instanceof Iterable<?> iterable) {
-            for (Object item : iterable) collectFrom(item, out, depth + 1);
-            return;
-        }
-        if (value instanceof Object[] array) {
-            for (Object item : array) collectFrom(item, out, depth + 1);
-            return;
-        }
-        if (value instanceof Map<?, ?> map) {
-            for (Object item : map.values()) collectFrom(item, out, depth + 1);
-            return;
-        }
-        Class<?> type = value.getClass();
-        final String name = type.getName();
-        if (!(value instanceof android.util.SparseArray<?>)
-                && (name.startsWith("java.") || name.startsWith("android.") || name.startsWith("kotlin."))) {
-            return;
-        }
-        try {
-            java.lang.reflect.Method size = type.getMethod("size");
-            java.lang.reflect.Method valueAt = type.getMethod("valueAt", int.class);
-            final int count = (int) size.invoke(value);
-            for (int i = 0; i < count && i < 100; i++) collectFrom(valueAt.invoke(value, i), out, depth + 1);
-            return;
-        } catch (Exception ignored) {
-        }
-        if (depth >= 3) return;
-        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Field field : c.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-                try {
-                    field.setAccessible(true);
-                    Object item = field.get(value);
-                    if (item instanceof Drawable || depth <= 1) collectFrom(item, out, depth + 1);
-                } catch (Exception ignored) {
-                }
-            }
-        }
-    }
-    // endregion
 
     private static boolean isInsideOtherPage(View view, View root) {
         for (PageLight light : lights.values()) {
@@ -1655,7 +1366,6 @@ public final class PageAmbientColors {
                 if (activity == null) return;
                 Window window = activity.getWindow();
                 final int windowHeight = root.getRootView().getHeight();
-                debugDumpDrawables(root);
 
                 Rect rect = new Rect();
                 if (!root.getGlobalVisibleRect(rect)) return;
@@ -1899,30 +1609,50 @@ public final class PageAmbientColors {
         }
     }
 
-    /** Images of the cards that fade the thumbnail into the card, and the fades over them. */
+    /** Blurred images of the thumbnails in the cards, and the fades over them. */
     private static final Map<ImageView, ThumbnailBlurFade> thumbnailBlurs = new WeakHashMap<>();
 
+    /** Not a blurred image of a thumbnail. */
+    private static final int BLUR_NONE = 0;
+    /** Right below the thumbnail, the image fades its bottom into the card. */
+    private static final int BLUR_BELOW_THUMBNAIL = 1;
+    /** Further down, the image is the background of the metadata of the card. */
+    private static final int BLUR_BEHIND_METADATA = 2;
+
     /**
-     * The cards of a newer A/B test show below the thumbnail an image that blurs its bottom
-     * and fades it into the color of the card, which is see-through on a glowing page. In a
-     * lit page the image fades out instead, into the glow.
+     * The cards of a newer A/B test show a blurred image of the bottom of the thumbnail, that
+     * fades into the color of the card, right below the thumbnail or behind the metadata. The
+     * card is see-through on a glowing page, and the image would be a band with a hard edge.
+     * In a lit page the image below the thumbnail fades out into the glow instead, and the
+     * image behind the metadata is not shown, as the rest of the card.
      */
     private static void fadeThumbnailBlur(ImageView view, View root) {
         if (thumbnailBlurs.containsKey(view) || view.getForeground() != null) return;
-        if (!isThumbnailBlur(view, root)) return;
-        ThumbnailBlurFade fade = new ThumbnailBlurFade(view);
+        final int kind = thumbnailBlurKind(view, root);
+        if (kind == BLUR_NONE) return;
+        ThumbnailBlurFade fade = new ThumbnailBlurFade(view, kind);
         thumbnailBlurs.put(view, fade);
         view.setForeground(fade);
         // The fade takes away from what the view draws, and not from the page under it.
         view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        Logger.printDebug(() -> "Page ambient colors fades a thumbnail blur: " + view.getWidth() + "x" + view.getHeight());
+        Logger.printDebug(() -> "Page ambient colors fades a thumbnail blur: " + view.getWidth() + "x"
+                + view.getHeight() + " kind: " + kind);
     }
 
     /** Litho uses its image views again for other images. */
     private static void checkThumbnailBlurs(View root) {
         for (ImageView view : new ArrayList<>(thumbnailBlurs.keySet())) {
-            if (view == null || !isInside(view, root) || isThumbnailBlur(view, root)) continue;
-            ThumbnailBlurFade fade = thumbnailBlurs.remove(view);
+            if (view == null || !isInside(view, root)) continue;
+            ThumbnailBlurFade fade = thumbnailBlurs.get(view);
+            final int kind = thumbnailBlurKind(view, root);
+            if (kind != BLUR_NONE) {
+                if (fade != null && fade.kind != kind) {
+                    fade.kind = kind;
+                    view.invalidate();
+                }
+                continue;
+            }
+            thumbnailBlurs.remove(view);
             if (view.getForeground() == fade) view.setForeground(null);
             view.setLayerType(View.LAYER_TYPE_NONE, null);
         }
@@ -1935,26 +1665,32 @@ public final class PageAmbientColors {
     }
 
     /**
-     * An image as wide as the page and much less high, right below a thumbnail of the same row.
+     * An image as wide as the page and much less high, below a thumbnail of the same row.
      */
-    private static boolean isThumbnailBlur(ImageView view, View root) {
+    private static int thumbnailBlurKind(ImageView view, View root) {
         final int width = view.getWidth();
         final int height = view.getHeight();
         // Also before its image is loaded, which does not lay out the page again.
         if (width < root.getWidth() * THUMBNAIL_WIDTH_FRACTION
                 || height <= 0 || height > width * MAX_BLUR_HEIGHT_FRACTION) {
-            return false;
+            return BLUR_NONE;
         }
         View row = view;
         while (true) {
             View parent = parentOf(row);
-            if (parent == null || parent == root) return false;
+            if (parent == null || parent == root) return BLUR_NONE;
             if (parent instanceof RecyclerView) break;
             row = parent;
         }
         int[] location = new int[2];
         view.getLocationInWindow(location);
-        return findThumbnailAbove(row, view, location[1], width) != null;
+        final int top = location[1];
+        View thumbnail = findThumbnailAbove(row, view, top, width);
+        if (thumbnail == null) return BLUR_NONE;
+        thumbnail.getLocationInWindow(location);
+        return top - (location[1] + thumbnail.getHeight()) <= THUMBNAIL_BLUR_GAP
+                ? BLUR_BELOW_THUMBNAIL
+                : BLUR_BEHIND_METADATA;
     }
 
     @Nullable
@@ -1964,7 +1700,7 @@ public final class PageAmbientColors {
                 && view.getHeight() >= view.getWidth() * MIN_THUMBNAIL_HEIGHT_FRACTION) {
             int[] location = new int[2];
             view.getLocationInWindow(location);
-            return Math.abs(location[1] + view.getHeight() - top) <= THUMBNAIL_BLUR_GAP ? view : null;
+            return location[1] + view.getHeight() <= top + THUMBNAIL_BLUR_GAP ? view : null;
         }
         if (view instanceof ViewGroup group) {
             for (int i = 0, count = group.getChildCount(); i < count; i++) {
@@ -1976,16 +1712,19 @@ public final class PageAmbientColors {
     }
 
     /**
-     * Drawn over the image in its own layer: keeps the top of the image, and takes it away
-     * towards the bottom, while the page of the image glows.
+     * Drawn over the image in its own layer, while the page of the image glows: keeps the top
+     * of an image below the thumbnail and takes it away towards the bottom, and takes away all
+     * of an image behind the metadata.
      */
     private static final class ThumbnailBlurFade extends Drawable {
         private final WeakReference<View> viewRef;
         private final Paint paint = new Paint();
+        private int kind;
         private int shaderHeight = -1;
 
-        ThumbnailBlurFade(View view) {
+        ThumbnailBlurFade(View view, int kind) {
             viewRef = new WeakReference<>(view);
+            this.kind = kind;
             paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         }
 
@@ -1999,6 +1738,10 @@ public final class PageAmbientColors {
             View root = light == null ? null : light.rootRef.get();
             if (root == null || !isInside(view, root)) return;
             Rect bounds = getBounds();
+            if (kind == BLUR_BEHIND_METADATA) {
+                canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+                return;
+            }
             if (bounds.height() != shaderHeight) {
                 shaderHeight = bounds.height();
                 paint.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom,
