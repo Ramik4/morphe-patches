@@ -169,6 +169,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   ışıksız (açıkta düz açık, koyuda siyah), dururken ışığın en üst hâli. Sebep (koddan): AppBarLayout görünümleri
   `offsetTopAndBottom` ile taşıyor, sarmalayıcı yeniden çizilmiyor, ışık eski pencere konumunda kalıyor. Commit `e096a1e7e`: `drawOverlay`
   çizildiği konumu kaydediyor (`drawnLocations`), onPreDraw'da konumu değişen görünüm invalidate (`redrawMoved`). Test APK #224.
+- **Kullanıcı onayladı (#224, 2026-12-08):** sekme çubuğu ve yeni kart düzeni düzeldi. Temizlik (debug log, alanlar sınıf başına,
+  statik `DST_IN`, `drawOverlay` javadoc'u yerinde). PR dalı **`fix/interface-ambient-colors-feed-cards`** (`436d78a83`, tek commit,
+  upstream `dev` `81be707c4` üzerinde, çakışmasız); çalışma dalı `fix/interface-ambient-colors-21-49` geçmiş olarak duruyor. Derleme
+  kontrolü test APK run 47940546745 (#225). Karşılaştırma bağlantısı verildi (Closes 6032), PR'ı kullanıcı açacak.
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
