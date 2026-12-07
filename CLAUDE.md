@@ -138,6 +138,11 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   bir geniş görünümlerin arka planı ve alanlarındaki (Litho mount) drawable'lar ("Page ambient colors DEBUG dump"), geniş Litho
   renk kararları ("Page ambient colors DEBUG litho color:"). Test APK yt-morphe run 47845561960 (#217, 21.47.483). Kullanıcı
   Feed card layout'u "Cards with avatar glow" yapıp log alacak.
+- Kullanıcı: issue'da düzen "Cards" (avatar parıltısı değil). Test #217 logu (yalnızca koyu tema, açık tema rengi özel `#F0F0F0`):
+  kart dolgusu `vvr` ff212121 → 2cffffff doğru; ekranda koyu temada başlık bandı 393836 (doğru), altındaki yuvarlak metadata paneli
+  232220 opak; açık temada küçük resim altında dddddd→fbfbfb opak dikey gradyan, altında keskin kenar. Kart host'ları `hfh`,
+  metin `hpc` drawable'ı taşıyor, gradyan Litho renk kancasına gelmiyor. Commit `3a9ed3ed1`: dump `hfh` içini (iç drawable,
+  Paint/Shader, renk alanları) yazıyor. Test APK run 47856443082 (#218); açık temada log istenecek.
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
