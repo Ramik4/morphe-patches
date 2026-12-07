@@ -1015,6 +1015,7 @@ public final class PageAmbientColors {
                     if (overlay != null) view.setBackground(overlay);
                 }
                 updateLithoDrawables(root);
+                redrawMoved(root);
             } catch (Exception ex) {
                 Logger.printException(() -> "onPreDraw failure", ex);
             }
@@ -1794,6 +1795,27 @@ public final class PageAmbientColors {
      * @param outsidePage Only around the page, which draws the glow itself, as the window
      *                    background under the status bar.
      */
+    /** Where the views with the glow were when they were drawn last. */
+    private static final Map<View, Long> drawnLocations = new WeakHashMap<>();
+
+    private static long packLocation(int[] location) {
+        return ((long) location[0] << 32) | (location[1] & 0xFFFFFFFFL);
+    }
+
+    /**
+     * The glow of a view depends on where it is in the window, but a view that is moved without
+     * a layout, as the tabs of a channel while its header collapses, is not drawn again.
+     */
+    private static void redrawMoved(View root) {
+        int[] location = new int[2];
+        for (Map.Entry<View, Long> entry : drawnLocations.entrySet()) {
+            View view = entry.getKey();
+            if (view == null || !view.isShown() || !isInside(view, root)) continue;
+            view.getLocationInWindow(location);
+            if (packLocation(location) != entry.getValue()) view.invalidate();
+        }
+    }
+
     private static void drawOverlay(Canvas canvas, @Nullable View view, @Nullable Drawable original, Rect bounds,
                                     boolean opaque, boolean outsidePage) {
         if (original != null) {
@@ -1805,6 +1827,7 @@ public final class PageAmbientColors {
             return;
         }
         view.getLocationInWindow(overlayLocation);
+        drawnLocations.put(view, packLocation(overlayLocation));
         if (outsidePage) {
             View root = light.rootRef.get();
             if (root == null) return;
