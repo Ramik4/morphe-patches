@@ -117,8 +117,9 @@ Geçmiş işlerden çıkan, yeni işlerde de geçerli bilgiler.
   -implicit:none -cp android-all.jar -sourcepath <extensions/*/src/main/java (music/reddit hariç)>:<stub> <değişen .java>`;
   çıktıda yalnızca kendi dosyalarımızdaki "cannot find symbol/does not exist" dışı hatalara bakılır (Kotlin/üretilen sınıflar
   bulunamaz). `-XDshould-stop...` olmadan javac argüman hatalarını (cannot be applied) göstermiyor.
-- **Silinemeyen geçici dallar:** `test/feat-external-downloader-quick-download-on-dev`, `test/ccr-511e3576-s4c9y4-on-dev`,
-  `test/upstream-dev-ci`, `test/thumbnail-badges-row`.
+- **Dal silme bu ortamda yapılamıyor:** `git push --delete` 403, REST `DELETE git/refs` "Write access ... not permitted through
+  this proxy". Silinecek dallar kullanıcıya liste/komut olarak verilir. 2026-12-08'de verilen liste: `test/*` (16) ve `ci/*` (2);
+  kullanıcı silene kadar duruyorlar.
 
 ## İş günlüğü
 
