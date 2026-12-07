@@ -747,6 +747,7 @@ public final class PageAmbientColors {
                     if (drawable == background) continue;
                     if (drawable.getBounds().width() < minWidth) continue;
                     builder.append("\n   d ").append(describe(drawable));
+                    describeFields(drawable, builder, "     ", 0);
                 }
                 lines.add(builder.toString());
             }
@@ -777,6 +778,58 @@ public final class PageAmbientColors {
         if (lithoSeeThrough.containsKey(drawable)) builder.append(" SEE-THROUGH");
         if (lithoPending.containsKey(drawable)) builder.append(" PENDING");
         return builder.toString();
+    }
+
+    /** The fields of a drawable: inner drawables, paints, shaders and colors. */
+    private static void describeFields(Object object, StringBuilder builder, String indent, int depth) {
+        if (depth > 3 || builder.length() > 6000) return;
+        for (Class<?> type = object.getClass(); type != null && type != Object.class
+                && type != Drawable.class; type = type.getSuperclass()) {
+            final boolean framework = type.getName().startsWith("android.");
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(object);
+                    if (value == null) continue;
+                    final String name = type.getSimpleName() + "." + field.getName();
+                    if (value instanceof Drawable inner) {
+                        builder.append('\n').append(indent).append(name).append(" = ").append(describe(inner));
+                        describeFields(inner, builder, indent + "  ", depth + 1);
+                    } else if (value instanceof Paint paint) {
+                        builder.append('\n').append(indent).append(name).append(" paint color=")
+                                .append(Integer.toHexString(paint.getColor())).append(" alpha=").append(paint.getAlpha())
+                                .append(" shader=").append(paint.getShader() == null ? "null" : paint.getShader().getClass().getName())
+                                .append(" xfer=").append(paint.getXfermode());
+                        if (paint.getShader() != null) describeFields(paint.getShader(), builder, indent + "  ", depth + 1);
+                    } else if (value instanceof Shader shader) {
+                        builder.append('\n').append(indent).append(name).append(" shader=").append(shader.getClass().getName());
+                        describeFields(shader, builder, indent + "  ", depth + 1);
+                    } else if (framework && !(object instanceof Shader)) {
+                        // Only the fields of the app's own drawables, and of the shaders.
+                    } else if (value instanceof Integer number) {
+                        builder.append('\n').append(indent).append(name).append(" = ").append(Integer.toHexString(number));
+                    } else if (value instanceof Long || value instanceof Float || value instanceof Boolean) {
+                        builder.append('\n').append(indent).append(name).append(" = ").append(value);
+                    } else if (value instanceof int[] ints) {
+                        builder.append('\n').append(indent).append(name).append(" = [");
+                        for (int i = 0; i < ints.length && i < 12; i++) builder.append(Integer.toHexString(ints[i])).append(' ');
+                        builder.append(']');
+                    } else if (value instanceof float[] floats) {
+                        builder.append('\n').append(indent).append(name).append(" = ").append(java.util.Arrays.toString(floats));
+                    } else if (value instanceof long[] longs) {
+                        builder.append('\n').append(indent).append(name).append(" = [");
+                        for (int i = 0; i < longs.length && i < 12; i++) builder.append(Long.toHexString(longs[i])).append(' ');
+                        builder.append(']');
+                    } else if (!value.getClass().getName().startsWith("java.") && !value.getClass().getName().startsWith("android.")
+                            && !(value instanceof View) && depth < 2) {
+                        builder.append('\n').append(indent).append(name).append(" : ").append(value.getClass().getName());
+                        describeFields(value, builder, indent + "  ", depth + 1);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
     }
 
     /** Drawables in the fields of a view (Litho mount items), one and two levels deep. */
