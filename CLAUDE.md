@@ -126,6 +126,19 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
+### 2026-12-07: Interface ambient colors ana sayfa/Abonelikler'de parça parça (upstream issue 6032)
+
+- **Bildirim:** YouTube 21.49.124, 2.6.0-dev.3, açık tema. Işık kartların arasında görünüyor, küçük resimlerin altındaki başlık
+  alanları beyaz/gri bant (keskin kenar, avatarın ortasında bitiyor; mor avatarlı kartta lavanta). Başka kullanıcı: "feed
+  videoları otomatik oynarken".
+- **Tahmin:** upstream `bd2d77548` (4 Aralık, dev.3'te): "Feed card layout" Default'ta yeni A/B kartlarına bulanık arka plan
+  yerine avatar parıltısı (`setEnableColorSampledBackground` + `setEnableMetadataBackground`) veriyor; bu arka planlar opak,
+  Litho renk kancamız düz renk görmediği için saydam yapılamıyor. "Cards with avatar glow" düzeni de aynı olmalı.
+- **Dal `fix/interface-ambient-colors-21-49`** (upstream `dev` `b0b5a895f`): commit `61e6baa0a` yalnızca teşhis: ışıklı sayfada 2 sn'de
+  bir geniş görünümlerin arka planı ve alanlarındaki (Litho mount) drawable'lar ("Page ambient colors DEBUG dump"), geniş Litho
+  renk kararları ("Page ambient colors DEBUG litho color:"). Test APK yt-morphe run 47845561960 (#217, 21.47.483). Kullanıcı
+  Feed card layout'u "Cards with avatar glow" yapıp log alacak.
+
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
 - **İstek:** "Sen" sekmesindeki avatar renk gradyanı gibi; ana sayfada görünen küçük resimlerden, kanal sayfasında
