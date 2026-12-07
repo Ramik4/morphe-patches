@@ -157,6 +157,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - Test #220: açık temada Ana sayfa düzeldi, Music sekmesindeki kartlarda kesik sürüyor (soldurma uygulanmamış); koyu temada
   metadata paneli kullanıcıya göre iyi. Log gelmedi. Tahmin: resim yerleşimden sonra yükleniyor, `getDrawable() == null` iken atlanıyordu.
   Commit `6c062d60b`: drawable şartı kaldırıldı. Test APK run 47884651320 (#221).
+- Kullanıcı: koyu temadaki yuvarlak metadata paneli iyi DEĞİL, düzeltilecek. #220 logları: açıkta 30 soldurma, koyuda hiç yok.
+  Koyu ekranda panel opak nötr 212121→2b2b2b (üstü ve altı ışıklı); Litho renk kancasındaki ff212121→2cffffff bu değil. Commit
+  `120576845` (teşhis, #221 üstüne): küçük resmin 150/300/380/450 px altında, kenarda ve ortada probe + geniş Litho renk kararları.
+  Test APK run 47888188469 (#222): koyu temada log istenecek (açık temada #221 kontrolü de bu derlemede).
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
