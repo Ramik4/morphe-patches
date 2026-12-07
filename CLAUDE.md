@@ -161,6 +161,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   Koyu ekranda panel opak nötr 212121→2b2b2b (üstü ve altı ışıklı); Litho renk kancasındaki ff212121→2cffffff bu değil. Commit
   `120576845` (teşhis, #221 üstüne): küçük resmin 150/300/380/450 px altında, kenarda ve ortada probe + geniş Litho renk kararları.
   Test APK run 47888188469 (#222): koyu temada log istenecek (açık temada #221 kontrolü de bu derlemede).
+- Test #222 koyu tema probe: panel de aynı bulanık resim (1260x263 ImageView `vsf`), ama kartın en altında (kart 944-1390, resim
+  1127'de, clipToOutline'lı host içinde), küçük resme bitişik değil, bu yüzden tanınmıyordu. Commit **`28c19e5bb`** (teşhis kodu
+  yine çıktı): `thumbnailBlurKind`: aynı satırda üstte küçük resim varsa bitişikse BLUR_BELOW_THUMBNAIL (soldurma), değilse
+  BLUR_BEHIND_METADATA (ışıklı sayfada hiç çizilmiyor, CLEAR). Test APK run 47911824655 (#223).
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
