@@ -165,6 +165,10 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
   1127'de, clipToOutline'lı host içinde), küçük resme bitişik değil, bu yüzden tanınmıyordu. Commit **`28c19e5bb`** (teşhis kodu
   yine çıktı): `thumbnailBlurKind`: aynı satırda üstte küçük resim varsa bitişikse BLUR_BELOW_THUMBNAIL (soldurma), değilse
   BLUR_BEHIND_METADATA (ışıklı sayfada hiç çizilmiyor, CLEAR). Test APK run 47911824655 (#223).
+- Test #223: metadata paneli onaylandı. Yeni sorun (eskiden de vardı): kanal sekme çubuğu (Home/Videos/Shorts/Playlists) kaydırınca
+  ışıksız (açıkta düz açık, koyuda siyah), dururken ışığın en üst hâli. Sebep (koddan): AppBarLayout görünümleri
+  `offsetTopAndBottom` ile taşıyor, sarmalayıcı yeniden çizilmiyor, ışık eski pencere konumunda kalıyor. Commit `e096a1e7e`: `drawOverlay`
+  çizildiği konumu kaydediyor (`drawnLocations`), onPreDraw'da konumu değişen görünüm invalidate (`redrawMoved`). Test APK #224.
 
 ### 2026-11-29: Ana sayfa ve kanal sayfasında ortam renkleri
 
