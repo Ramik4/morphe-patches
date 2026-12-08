@@ -130,10 +130,10 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
-### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (devam ediyor)
+### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (upstream PR açılıyor)
 
-- **Dal `claude/youtube-music-glass-navbar-spakht`** (upstream `dev` `42fdd19f6` üzerinde, `45dc3eb2f` + `cf119532f`). PR açılmadı;
-  PR'dan önce tek commit'e sıkıştırılacak.
+- **Dal `claude/youtube-music-glass-navbar-spakht`** (tek commit `42e384049`, upstream `dev` `9c6044fff` üzerinde). Kullanıcı
+  yt-music-morphe Amoled test derlemesinde tümünü onayladı; upstream PR karşılaştırma bağlantısı verildi, numara bekleniyor.
 - **Seçili düğme:** `pivot_bar` Material `TabLayout`; uygulama seçimi yalnızca simgeyle gösteriyor (9.49.51'de `hjn.g(String)`,
   A/B bayrağı kapalıyken açılışta hiçbir sekme `isSelected` değil, sadece dokunuşta seçiliyor). Yeni kanca
   `NavigationButtonIconsFingerprint` (`matchOrNull`, eski sürümlerde `isSelected`'e düşer) → `navigationButtonIconSet(View, Z)`.
@@ -142,9 +142,7 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 - **Yeni ayarlar:** "Full width" (varsayılan açık, kapsül genişlik ayarı kadar), "Round" (varsayılan 0.3, açıkken 0.5 kenar).
   Kenar parlaklığı (çubuk ve mini oynatıcı) varsayılanı %30. Paylaşılan koda küçük ekler: `GlassCapsuleDrawable.getIndicatorBounds`,
   yarıçap değişince yolun yeniden kurulması, `getButtonsLayout(..., fullWidth)`, önizlemede `isFullWidth`/seçili düğme.
-- **Test:** yt-music-morphe Amoled test derlemesinde kullanıcı 5 düzeltmeyi onayladı. Kalan: yatayda çubuk mini oynatıcıdan
-  genişti; `cf119532f` kapsülü mini oynatıcı kartının genişliğiyle sınırlıyor (`mini_player` ölçülüp pencere genişliğiyle saklanıyor),
-  yeni test derlemesi bekleniyor.
+- **Yatay:** kapsül en fazla mini oynatıcı kartı kadar (`mini_player` ölçülüp pencere genişliğiyle saklanıyor).
 
 ### 2026-12-07: Interface ambient colors yeni kart düzeninde (upstream issue 6032, PR 6076 açık)
 
