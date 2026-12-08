@@ -74,9 +74,12 @@ Upstream'e (`MorpheApp/morphe-patches`) giden hiçbir dala veya PR'a eklenmez; a
 
 Geçmiş işlerden çıkan, yeni işlerde de geçerli bilgiler.
 
-- **Test APK:** Kullanıcı Morphe Manager'la yamalanan Actions `.mpp`'lerinde (1.49, Patcher 2.0) açılışta çökme yaşadı.
-  Test için `RAMiK4/youtube-morphe` `release.yml` `workflow_dispatch`, `patches_source=RAMiK4/morphe-patches@<dal>`,
-  `publish` kapalı; artifact `test-build`, yalnızca BBK Clone (hiby) varyantı, kullanıcının anahtarıyla imzalı.
+- **Test APK (her yeni özellik/düzeltmeden sonra sorulmadan hazırlanır):** Kullanıcı Morphe Manager'la yamalanan Actions
+  `.mpp`'lerinde (1.49, Patcher 2.0) açılışta çökme yaşadı. Morphe Patches test derlemeleri **Amoled** varyantıdır
+  (RLX Patches derlemeleri kullanıcının ana Original BBK varyantı içindir), `publish` kapalı, artifact `test-build`,
+  kullanıcının anahtarıyla imzalı. YouTube: `RAMiK4/youtube-morphe` `release.yml`, `morphe=RAMiK4/morphe-patches@<dal>`.
+  YouTube Music: `RAMiK4/yt-music-morphe` `release.yml`, aynı `morphe` girdisi + `official_only`.
+  Bu oturumdan youtube-morphe'ye push/dispatch izni olmayabilir; o zaman kullanıcıya girdiler verilir.
 - **Test sırası (kullanıcı kararı, 2026-11-13):** Morphe özellik/düzeltme testleri önce **`official_only` işaretli**
   yapılır: mod ekleri (`addons/morphe`), `extras/` ve YaVoT girmez, dal upstream `dev` üzerinde kalabilir.
   Her şey yolunda gidince en son aşamada `official_only` kapalı (eklerle) bir test derlemesi yapılır; ekler yalnızca
