@@ -127,6 +127,19 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
+### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (devam ediyor, test bekleniyor)
+
+- **Dal `claude/youtube-music-glass-navbar-spakht`** (upstream `dev` `42fdd19f6` üzerinde, tek commit `45dc3eb2f`). PR açılmadı.
+- **Seçili düğme:** `pivot_bar` Material `TabLayout`; uygulama seçimi yalnızca simgeyle gösteriyor (9.49.51'de `hjn.g(String)`,
+  A/B bayrağı kapalıyken açılışta hiçbir sekme `isSelected` değil, sadece dokunuşta seçiliyor). Yeni kanca
+  `NavigationButtonIconsFingerprint` (`matchOrNull`, eski sürümlerde `isSelected`'e düşer) → `navigationButtonIconSet(View, Z)`.
+- **Ripple taşması:** `tabUnboundedRipple="true"`; maskesiz ripple arka planı olan ata (cam çubuk) üzerine çiziliyordu.
+  Düğmelere gösterge şeklinde maskeli `RippleDrawable` veriliyor, cam kapanınca uygulamanınki geri konuyor.
+- **Yeni ayarlar:** "Full width" (varsayılan açık, kapsül genişlik ayarı kadar), "Round" (varsayılan 0.3, açıkken 0.5 kenar).
+  Kenar parlaklığı (çubuk ve mini oynatıcı) varsayılanı %30. Paylaşılan koda küçük ekler: `GlassCapsuleDrawable.getIndicatorBounds`,
+  yarıçap değişince yolun yeniden kurulması, `getButtonsLayout(..., fullWidth)`, önizlemede `isFullWidth`/seçili düğme.
+- **Bekleyen:** Fork'ta Actions kapalı (kullanıcı açacak), sonra `build_pull_request.yml` ile `.mpp` testi.
+
 ### 2026-12-07: Interface ambient colors yeni kart düzeninde (upstream issue 6032, PR 6076 açık)
 
 - **Sorun:** YouTube'un yeni A/B kartlarında küçük resmin altını bulanıklaştırıp kart rengine soldurduğu resim (Litho ImageView,
