@@ -130,11 +130,12 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
-### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (upstream PR açılıyor)
+### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (upstream PR 6102 açık)
 
 - **PR dalı `fix/music-glass-navigation-bar`** (tek commit `42e384049`, upstream `dev` `9c6044fff` üzerinde; çalışma dalı
   `claude/youtube-music-glass-navbar-spakht` aynı commit'te). PR dalları `fix/`/`feat/` adlı olur, `claude/` değil. Kullanıcı
-  yt-music-morphe Amoled test derlemesinde tümünü onayladı; upstream PR karşılaştırma bağlantısı verildi, numara bekleniyor.
+  yt-music-morphe Amoled test derlemesinde tümünü onayladı; **upstream PR 6102** açıldı, bakımcı incelemesi bekleniyor.
+  Dala bakımcı push ederse yerel commit'ten önce `origin`'den çekilir.
 - **Seçili düğme:** `pivot_bar` Material `TabLayout`; uygulama seçimi yalnızca simgeyle gösteriyor (9.49.51'de `hjn.g(String)`,
   A/B bayrağı kapalıyken açılışta hiçbir sekme `isSelected` değil, sadece dokunuşta seçiliyor). Yeni kanca
   `NavigationButtonIconsFingerprint` (`matchOrNull`, eski sürümlerde `isSelected`'e düşer) → `navigationButtonIconSet(View, Z)`.
@@ -161,7 +162,7 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 
 ### Önceki işler (özet; ayrıntı `docs/is-gunlugu-arsiv.md`)
 
-Upstream PR durumları 2026-12-08'de doğrulandı (6076 dışında açık PR yok).
+Upstream PR durumları 2026-12-08'de doğrulandı (6076 ve 6102 dışında açık PR yok).
 
 - **2026-11-29 Interface ambient colors (ana sayfa/kanal ışığı) ve Shorts ambient mode:** PR 5946 ve 5968 birleşti (bakımcı
   sadeleştirdi; dersleri Kalıcı notlarda).
