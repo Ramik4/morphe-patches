@@ -132,7 +132,8 @@ birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır 
 
 ### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (upstream PR açılıyor)
 
-- **Dal `claude/youtube-music-glass-navbar-spakht`** (tek commit `42e384049`, upstream `dev` `9c6044fff` üzerinde). Kullanıcı
+- **PR dalı `fix/music-glass-navigation-bar`** (tek commit `42e384049`, upstream `dev` `9c6044fff` üzerinde; çalışma dalı
+  `claude/youtube-music-glass-navbar-spakht` aynı commit'te). PR dalları `fix/`/`feat/` adlı olur, `claude/` değil. Kullanıcı
   yt-music-morphe Amoled test derlemesinde tümünü onayladı; upstream PR karşılaştırma bağlantısı verildi, numara bekleniyor.
 - **Seçili düğme:** `pivot_bar` Material `TabLayout`; uygulama seçimi yalnızca simgeyle gösteriyor (9.49.51'de `hjn.g(String)`,
   A/B bayrağı kapalıyken açılışta hiçbir sekme `isSelected` değil, sadece dokunuşta seçiliyor). Yeni kanca
