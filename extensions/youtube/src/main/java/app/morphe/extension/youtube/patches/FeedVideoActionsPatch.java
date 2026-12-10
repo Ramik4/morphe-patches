@@ -10,10 +10,12 @@ package app.morphe.extension.youtube.patches;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
@@ -436,6 +438,9 @@ public final class FeedVideoActionsPatch {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
+            if (GlassThumbnailBadgesPatch.isDrawingCopy()) {
+                return;
+            }
             ComponentHost host = hostRef.get();
             if (host != null && FeedVideoCardsPatch.isPlaylistCard(host)) {
                 // The card is a playlist or a mix.
@@ -447,11 +452,13 @@ public final class FeedVideoActionsPatch {
             final boolean inline = host != null && FeedVideoCardsPatch.isCardPlayingInline(host);
             final int saveCount = canvas.save();
             canvas.translate(bounds.left + (inline ? inlineOffsetX : 0), bounds.top + (inline ? inlineOffsetY : 0));
+            // Not glass over the inline player, which is not the thumbnail.
+            View glassOwner = inline ? null : ownerRef.get();
             if (watchLater.isShown()) {
-                watchLater.draw(canvas);
+                watchLater.draw(canvas, glassOwner, bounds);
             }
             if (queueButton.isShown()) {
-                queueButton.draw(canvas);
+                queueButton.draw(canvas, glassOwner, bounds);
             }
             canvas.restoreToCount(saveCount);
         }
@@ -491,6 +498,9 @@ public final class FeedVideoActionsPatch {
          */
         private final class ThumbnailButton extends Drawable {
             private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final GlassThumbnailBadgesPatch.Glass glass = new GlassThumbnailBadgesPatch.Glass();
+            private final Path glassPath = new Path();
+            private final RectF glassBounds = new RectF();
             private boolean pressed;
             final boolean isQueue;
 
@@ -512,10 +522,30 @@ public final class FeedVideoActionsPatch {
 
             @Override
             public void draw(@NonNull Canvas canvas) {
+                draw(canvas, null, null);
+            }
+
+            /**
+             * @param glassOwner      The view whose overlay the buttons are drawn on, or null if not glass.
+             * @param containerBounds Where the canvas starts, relative to the owner.
+             */
+            void draw(Canvas canvas, @Nullable View glassOwner, @Nullable Rect containerBounds) {
                 Rect bounds = getBounds();
-                backgroundPaint.setAlpha(pressed ? BADGE_PRESSED_ALPHA : BADGE_ALPHA);
-                canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(),
-                        bounds.width() / 2f, backgroundPaint);
+                final float radius = bounds.width() / 2f;
+                glassBounds.set(bounds);
+                glassPath.reset();
+                glassPath.addCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, Path.Direction.CW);
+                if (glassOwner != null && containerBounds != null && glass.draw(canvas, glassOwner, glassPath,
+                        glassBounds, containerBounds.left, containerBounds.top, 255)) {
+                    if (pressed) {
+                        backgroundPaint.setColor(GlassThumbnailBadgesPatch.PRESSED_COLOR);
+                        canvas.drawPath(glassPath, backgroundPaint);
+                        backgroundPaint.setColor(BADGE_COLOR);
+                    }
+                } else {
+                    backgroundPaint.setAlpha(pressed ? BADGE_PRESSED_ALPHA : BADGE_ALPHA);
+                    canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, backgroundPaint);
+                }
 
                 Drawable icon = isQueue ? getQueueIcon()
                         : getWatchLaterIcon(videoId != null && savedVideos.containsKey(videoId));

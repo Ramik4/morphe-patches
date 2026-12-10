@@ -332,6 +332,7 @@ public final class FeedEngagementCountsPatch {
         private final Path backgroundPath = new Path();
         private final float[] radii = new float[8];
         private final RectF rect = new RectF();
+        private final GlassThumbnailBadgesPatch.Glass glass = new GlassThumbnailBadgesPatch.Glass();
         private final float density;
         private final WeakReference<View> hostRef;
         /** Where the thumbnail and its duration are, or null to find them on the card. */
@@ -1007,7 +1008,7 @@ public final class FeedEngagementCountsPatch {
         @Override
         public void draw(@NonNull Canvas canvas) {
             final boolean loading = isLoading();
-            if (!confirmed || (!hasContent() && !loading)) {
+            if (!confirmed || (!hasContent() && !loading) || GlassThumbnailBadgesPatch.isDrawingCopy()) {
                 return;
             }
             if (row) {
@@ -1020,7 +1021,9 @@ public final class FeedEngagementCountsPatch {
             countPaint.setAlpha(alpha);
             ratioPaint.setAlpha(alpha);
             rect.set(bounds);
-            canvas.drawRoundRect(rect, radius, radius, backgroundPaint);
+            backgroundPath.reset();
+            backgroundPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+            drawBackground(canvas);
 
             if (compact) {
                 // A single row: the like icon, the like count and the like ratio, with the like bar at the bottom.
@@ -1140,6 +1143,17 @@ public final class FeedEngagementCountsPatch {
          * Draws the row next to the view count: a divider, the like icon and the like count,
          * and a vertical like bar with the like ratio.
          */
+        /**
+         * Draws the background, the shape of {@link #backgroundPath}, as glass or dark.
+         * Shown with the loading spinner, so it does not fade in.
+         */
+        private void drawBackground(Canvas canvas) {
+            View host = hostRef.get();
+            if (host == null || !glass.draw(canvas, host, backgroundPath, rect, 0, 0, 255)) {
+                canvas.drawPath(backgroundPath, backgroundPaint);
+            }
+        }
+
         private void drawRow(Canvas canvas, boolean loading) {
             Rect bounds = getBounds();
             // A pill, as the view count badge, which this row continues on the joined side.
@@ -1153,7 +1167,7 @@ public final class FeedEngagementCountsPatch {
             rect.set(bounds);
             backgroundPath.reset();
             backgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
-            canvas.drawPath(backgroundPath, backgroundPaint);
+            drawBackground(canvas);
 
             final float textSize = rowPaint.getTextSize();
             final float centerY = bounds.exactCenterY();

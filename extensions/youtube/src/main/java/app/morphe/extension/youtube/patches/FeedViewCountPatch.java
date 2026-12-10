@@ -1747,6 +1747,7 @@ public final class FeedViewCountPatch {
         private final float[] radii = new float[8];
         private final RectF rect = new RectF();
         private final Rect visibleRect = new Rect();
+        private final GlassThumbnailBadgesPatch.Glass glass = new GlassThumbnailBadgesPatch.Glass();
         private final float density;
         private final float maxTextSize;
         private final WeakReference<View> hostRef;
@@ -1905,7 +1906,7 @@ public final class FeedViewCountPatch {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            if (!confirmed) {
+            if (!confirmed || GlassThumbnailBadgesPatch.isDrawingCopy()) {
                 return;
             }
             View host = hostRef.get();
@@ -1917,6 +1918,7 @@ public final class FeedViewCountPatch {
             // A pill, as the duration badge.
             final float radius = bounds.height() / 2f;
             rect.set(bounds);
+            backgroundPath.reset();
             if (joined) {
                 // The like count badge continues the badge on the joined side.
                 final boolean joinedAtLeft = host != null && isRtl(host);
@@ -1927,11 +1929,12 @@ public final class FeedViewCountPatch {
                 radii[2] = radii[3] = right;
                 radii[4] = radii[5] = right;
                 radii[6] = radii[7] = left;
-                backgroundPath.reset();
                 backgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
-                canvas.drawPath(backgroundPath, backgroundPaint);
             } else {
-                canvas.drawRoundRect(rect, radius, radius, backgroundPaint);
+                backgroundPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+            }
+            if (host == null || !glass.draw(canvas, host, backgroundPath, rect, 0, 0, alpha)) {
+                canvas.drawPath(backgroundPath, backgroundPaint);
             }
 
             final float centerY = bounds.exactCenterY();
