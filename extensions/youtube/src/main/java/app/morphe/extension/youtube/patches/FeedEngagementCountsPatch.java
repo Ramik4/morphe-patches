@@ -1140,10 +1140,6 @@ public final class FeedEngagementCountsPatch {
         }
 
         /**
-         * Draws the row next to the view count: a divider, the like icon and the like count,
-         * and a vertical like bar with the like ratio.
-         */
-        /**
          * Draws the background, {@link #rect} with the corners of {@link #radii}, as glass or dark.
          * Shown with the loading spinner, so it does not fade in.
          */
@@ -1156,6 +1152,10 @@ public final class FeedEngagementCountsPatch {
             }
         }
 
+        /**
+         * Draws the row next to the view count: a divider, the like icon and the like count,
+         * and a vertical like bar with the like ratio.
+         */
         private void drawRow(Canvas canvas, boolean loading) {
             Rect bounds = getBounds();
             // Rounded as the view count badge, which this row continues on the joined side.

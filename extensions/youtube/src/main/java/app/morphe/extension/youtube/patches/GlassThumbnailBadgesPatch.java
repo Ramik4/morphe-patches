@@ -161,27 +161,10 @@ public final class GlassThumbnailBadgesPatch {
     @Nullable
     private static List<Field[]> mountedDrawablePaths;
     private static int mountFieldSearches;
-    private static boolean loggedPlayerBadgeNotFound;
-    private static boolean loggedInlineBadge;
+
     /** The badge of the inline player that is hidden below a glass duration badge, and the card of the glass. */
     private static WeakReference<View> hiddenPlayerBadgeRef = new WeakReference<>(null);
     private static WeakReference<ComponentHost> playerBadgeCardRef = new WeakReference<>(null);
-
-    /**
-     * Shows the badge of the inline player again, once the card that hid it draws no glass over it.
-     */
-    private static void showPlayerBadge(ComponentHost root) {
-        ComponentHost card = playerBadgeCardRef.get();
-        if (card != null && card != root) {
-            return;
-        }
-        View hidden = hiddenPlayerBadgeRef.get();
-        hiddenPlayerBadgeRef.clear();
-        playerBadgeCardRef.clear();
-        if (hidden != null) {
-            hidden.setAlpha(1);
-        }
-    }
 
     private GlassThumbnailBadgesPatch() {
     }
@@ -795,11 +778,9 @@ public final class GlassThumbnailBadgesPatch {
                 searchMountedDrawables(host, host, new ArrayList<>(), paths,
                         Collections.newSetFromMap(new IdentityHashMap<>()));
                 if (paths.isEmpty()) {
-                    Logger.printDebug(() -> "Drawables of the duration badge not found");
                     return drawables;
                 }
                 mountedDrawablePaths = paths;
-                Logger.printDebug(() -> "Drawables of the duration badge found by " + paths.size() + " field paths");
             }
             // In the order they are drawn, as a background is drawn below its text.
             for (Field[] path : mountedDrawablePaths) {
@@ -871,6 +852,7 @@ public final class GlassThumbnailBadgesPatch {
                     field.setAccessible(true);
                     fieldValue = field.get(value);
                 } catch (Exception ex) {
+                    // Some fields cannot be read, such as of a class of the platform. They are not searched.
                     continue;
                 }
                 path.add(field);
@@ -927,9 +909,26 @@ public final class GlassThumbnailBadgesPatch {
         try {
             fieldValue = field.get(value);
         } catch (Exception ex) {
+            Logger.printException(() -> "followPath failure", ex);
             return;
         }
         forEachItem(fieldValue, item -> followPath(host, item, path, index + 1, found));
+    }
+
+    /**
+     * Shows the badge of the inline player again, once the card that hid it draws no glass over it.
+     */
+    private static void showPlayerBadge(ComponentHost root) {
+        ComponentHost card = playerBadgeCardRef.get();
+        if (card != null && card != root) {
+            return;
+        }
+        View hidden = hiddenPlayerBadgeRef.get();
+        hiddenPlayerBadgeRef.clear();
+        playerBadgeCardRef.clear();
+        if (hidden != null) {
+            hidden.setAlpha(1);
+        }
     }
 
     /**
@@ -943,7 +942,6 @@ public final class GlassThumbnailBadgesPatch {
         private final Rect iconRect = new Rect();
         private final Rect badgeRect = new Rect();
         private final RectF rectF = new RectF();
-        private final Rect playerBadge = new Rect();
         private final Rect candidate = new Rect();
         private final int[] location = new int[2];
         private final int[] rootLocation = new int[2];
@@ -960,22 +958,8 @@ public final class GlassThumbnailBadgesPatch {
          * Hides the badge of the inline player that shows the time left, below the glass of the card.
          * The player is below the list, and its badge shows through the glass, which is not opaque.
          */
-        private void hidePlayerBadge(ComponentHost root, DurationBadge shown) {
-            View found = findPlayerBadge(root, rectF, playerBadge) ? playerBadgeRef.get() : null;
-            if (!loggedInlineBadge) {
-                loggedInlineBadge = true;
-                StringBuilder parts = new StringBuilder();
-                if (shown.drawables != null) {
-                    for (Drawable drawable : shown.drawables) {
-                        parts.append(" [").append(drawable.getClass().getName()).append(' ')
-                                .append(drawable.getBounds().toShortString()).append(" alpha ")
-                                .append(drawable.getAlpha()).append(']');
-                    }
-                }
-                Logger.printDebug(() -> "Inline duration badge: " + rectF + " player badge: "
-                        + (found == null ? "none" : found.getClass().getName() + ' ' + playerBadge
-                        + " parent " + found.getParent()) + " parts:" + parts);
-            }
+        private void hidePlayerBadge(ComponentHost root) {
+            View found = findPlayerBadge(root, rectF);
             View hidden = hiddenPlayerBadgeRef.get();
             if (hidden != null && hidden != found) {
                 hidden.setAlpha(1);
@@ -991,26 +975,22 @@ public final class GlassThumbnailBadgesPatch {
          * Finds the badge of the inline player that shows the time left, at the place of the badge of the card.
          *
          * @param badge The badge of the card, relative to the root host.
-         * @param out   Set to the badge of the player, relative to the root host.
-         * @return If found.
+         * @return The badge of the player, or null if not found.
          */
-        private boolean findPlayerBadge(ComponentHost root, RectF badge, Rect out) {
+        @Nullable
+        private View findPlayerBadge(ComponentHost root, RectF badge) {
             root.getLocationInWindow(rootLocation);
             View cached = playerBadgeRef.get();
-            if (cached != null && isPlayerBadge(root, cached, badge, out)) {
-                return true;
+            if (cached != null && isPlayerBadge(root, cached, badge)) {
+                return cached;
             }
-            View found = findPlayerBadge(root, root.getRootView(), badge, out);
+            View found = findPlayerBadge(root, root.getRootView(), badge);
             playerBadgeRef = new WeakReference<>(found);
-            if (found == null && !loggedPlayerBadgeNotFound) {
-                loggedPlayerBadgeNotFound = true;
-                Logger.printDebug(() -> "Badge of the inline player not found at: " + badge);
-            }
-            return found != null;
+            return found;
         }
 
         @Nullable
-        private View findPlayerBadge(ComponentHost root, View view, RectF badge, Rect out) {
+        private View findPlayerBadge(ComponentHost root, View view, RectF badge) {
             if (view == root || view.getVisibility() != View.VISIBLE) {
                 return null;
             }
@@ -1021,11 +1001,11 @@ public final class GlassThumbnailBadgesPatch {
                         && isBadgeSized(parent, badge)) {
                     badgeView = parent;
                 }
-                return isPlayerBadge(root, badgeView, badge, out) ? badgeView : null;
+                return isPlayerBadge(root, badgeView, badge) ? badgeView : null;
             }
             if (view instanceof ViewGroup group) {
                 for (int i = 0, count = group.getChildCount(); i < count; i++) {
-                    View found = findPlayerBadge(root, group.getChildAt(i), badge, out);
+                    View found = findPlayerBadge(root, group.getChildAt(i), badge);
                     if (found != null) {
                         return found;
                     }
@@ -1048,9 +1028,10 @@ public final class GlassThumbnailBadgesPatch {
         }
 
         /**
-         * @param out Set to the view, relative to the root host, which {@link #rootLocation} is the location of.
+         * @param badge The badge of the card, relative to the root host, which {@link #rootLocation} is the location of.
+         * @return If the view is a badge of the player over the badge of the card.
          */
-        private boolean isPlayerBadge(ComponentHost root, View view, RectF badge, Rect out) {
+        private boolean isPlayerBadge(ComponentHost root, View view, RectF badge) {
             if (!view.isAttachedToWindow() || !view.isShown() || isInside(view, root) || !isBadgeSized(view, badge)) {
                 return false;
             }
@@ -1059,12 +1040,8 @@ public final class GlassThumbnailBadgesPatch {
             candidate.right = candidate.left + view.getWidth();
             candidate.bottom = candidate.top + view.getHeight();
             final int slop = Math.round(BADGE_PART_SLOP_DP * view.getResources().getDisplayMetrics().density);
-            if (!badge.intersects(candidate.left - slop, candidate.top - slop,
-                    candidate.right + slop, candidate.bottom + slop)) {
-                return false;
-            }
-            out.set(candidate);
-            return true;
+            return badge.intersects(candidate.left - slop, candidate.top - slop,
+                    candidate.right + slop, candidate.bottom + slop);
         }
 
         void setBadge(ComponentHost root, DurationBadge newBadge) {
@@ -1130,7 +1107,7 @@ public final class GlassThumbnailBadgesPatch {
                 return;
             }
             if (glass.drewOverVideo) {
-                hidePlayerBadge(root, shown);
+                hidePlayerBadge(root);
             } else {
                 showPlayerBadge(root);
             }
