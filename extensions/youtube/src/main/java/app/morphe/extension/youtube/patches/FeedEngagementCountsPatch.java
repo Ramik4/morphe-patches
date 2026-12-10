@@ -31,6 +31,7 @@ import com.facebook.litho.ComponentHost;
 
 import java.lang.ref.WeakReference;
 import java.text.NumberFormat;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -1021,8 +1022,7 @@ public final class FeedEngagementCountsPatch {
             countPaint.setAlpha(alpha);
             ratioPaint.setAlpha(alpha);
             rect.set(bounds);
-            backgroundPath.reset();
-            backgroundPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+            Arrays.fill(radii, radius);
             drawBackground(canvas);
 
             if (compact) {
@@ -1144,20 +1144,22 @@ public final class FeedEngagementCountsPatch {
          * and a vertical like bar with the like ratio.
          */
         /**
-         * Draws the background, the shape of {@link #backgroundPath}, as glass or dark.
+         * Draws the background, {@link #rect} with the corners of {@link #radii}, as glass or dark.
          * Shown with the loading spinner, so it does not fade in.
          */
         private void drawBackground(Canvas canvas) {
             View host = hostRef.get();
-            if (host == null || !glass.draw(canvas, host, backgroundPath, rect, 0, 0, 255)) {
+            if (host == null || !glass.draw(canvas, host, rect, radii, 0, 0, 255)) {
+                backgroundPath.reset();
+                backgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
                 canvas.drawPath(backgroundPath, backgroundPaint);
             }
         }
 
         private void drawRow(Canvas canvas, boolean loading) {
             Rect bounds = getBounds();
-            // A pill, as the view count badge, which this row continues on the joined side.
-            final float radius = bounds.height() / 2f;
+            // Rounded as the view count badge, which this row continues on the joined side.
+            final float radius = GlassThumbnailBadgesPatch.getCornerRadius(bounds.height());
             final float leftRadius = joined && !joinedAtRight ? 0 : radius;
             final float rightRadius = joined && joinedAtRight ? 0 : radius;
             radii[0] = radii[1] = leftRadius;
@@ -1165,8 +1167,6 @@ public final class FeedEngagementCountsPatch {
             radii[4] = radii[5] = rightRadius;
             radii[6] = radii[7] = leftRadius;
             rect.set(bounds);
-            backgroundPath.reset();
-            backgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             drawBackground(canvas);
 
             final float textSize = rowPaint.getTextSize();
