@@ -130,6 +130,22 @@ Bir iş tamamlandığında veya durumu değiştiğinde buraya kısa bir kayıt e
 commit edilir. Kayıtlar en yeni üstte. Devam eden işler ayrıntılı tutulur; PR'ı birleşen veya bırakılan işler
 birkaç satıra indirilip ayrıntısı `docs/is-gunlugu-arsiv.md`'ye taşınır (dosya ~20 KB'ı geçince toplu temizlik).
 
+### 2026-12-10: Cam küçük resim rozetleri (devam ediyor, test bekleniyor)
+
+- **İstek:** akış küçük resimlerindeki süre rozeti, izlenme (Feed view count), beğeni (RYD) ve Daha sonra izle/sıra düğmeleri
+  cam navigasyon çubuğu ve cam menüler gibi buzlu cam olsun.
+- **Dal `claude/keen-ramanujan-ohfa5g`** (tek commit `789c540ac`, upstream `dev` `eaf7df76a` üzerinde). Yeni yama
+  "Glass thumbnail badges" (`GlassThumbnailBadgesPatch.kt`/`.java`), ayar `morphe_feed_glass_badges` (FEED_THUMBNAILS,
+  varsayılan kapalı, yeniden başlatma, Android 12+).
+- **Yöntem:** rozetin altındaki küçük resim ImageView'i her çizimde bulanık bir `RenderNode`'a (RenderEffect blur + renk)
+  kaydedilip rozet şekline kırpılıyor; üstüne koyu ton, parlama, kenar. Küçük resim yeniden çizilince (resim yüklenince)
+  overlay'deki `RedrawWatcher` kartı yeniden çizdiriyor. Kopya çizilirken (`isDrawingCopy`) rozetler çizmiyor.
+  Süre rozeti (Litho host): kart overlay'inde önce küçük resim keskin çizilip YouTube'un rozeti örtülüyor, cam çiziliyor,
+  rozetin host'u parlaklık→alfa renk filtresiyle (yalnız beyaz yazı/simge) yeniden çiziliyor. Satır içi oynatmada cam yok.
+- **Sırada:** youtube-morphe `release.yml` ile Amoled test derlemesi (`morphe=RAMiK4/morphe-patches@claude/keen-ramanujan-ohfa5g`,
+  `publish` kapalı); oturumdan tetiklenemedi. Testte bakılacaklar: süre rozetinin köşelerinden eski koyu rozet taşıyor mu,
+  resim yüklenince cam güncelleniyor mu, kaydırma akıcılığı.
+
 ### 2026-12-08: YouTube Music cam navigasyon çubuğu düzeltmeleri (upstream PR 6102 açık)
 
 - **PR dalı `fix/music-glass-navigation-bar`** (tek commit `42e384049`, upstream `dev` `9c6044fff` üzerinde; çalışma dalı
