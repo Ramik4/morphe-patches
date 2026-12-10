@@ -397,8 +397,10 @@ public final class GlassThumbnailBadgesPatch {
                 path.addRoundRect(bounds, radii, Path.Direction.CW);
                 final float density = owner.getResources().getDisplayMetrics().density;
 
-                if (owner instanceof ComponentHost host && FeedVideoCardsPatch.isCardPlayingInline(host)) {
-                    return drawOverVideo(canvas, owner, bounds, radii, alpha, cover, density);
+                // While the inline player starts, its video is not shown yet, and the thumbnail is.
+                if (owner instanceof ComponentHost host && FeedVideoCardsPatch.isCardPlayingInline(host)
+                        && drawOverVideo(canvas, owner, bounds, radii, alpha, cover, density)) {
+                    return true;
                 }
 
                 ImageView source = findSource(owner, ownerBounds);
@@ -621,13 +623,33 @@ public final class GlassThumbnailBadgesPatch {
      * The duration badge of a card.
      *
      * @param host      The host that draws the badge.
-     * @param rect      The badge, relative to the host.
+     * @param rect      The badge, relative to the host, when it was found. While the card plays its video,
+     *                  the badge shows the time left, so its width changes, see {@link #getBadgeRect(Rect)}.
      * @param drawables The drawables of the badge, such as its background and its text, or null if the host draws
      *                  only the badge.
      * @param icons     The icons of the badge, such as the music note of a music video.
      */
     private record DurationBadge(ComponentHost host, Rect rect, @Nullable List<Drawable> drawables,
                                  List<View> icons) {
+
+        /**
+         * Sets the rect to where the badge is now, relative to the host.
+         */
+        void getBadgeRect(Rect out) {
+            if (drawables == null) {
+                out.set(0, 0, host.getWidth(), host.getHeight());
+                return;
+            }
+            out.setEmpty();
+            for (Drawable drawable : drawables) {
+                out.union(drawable.getBounds());
+            }
+            Rect iconRect = new Rect();
+            for (View icon : icons) {
+                getRectIn(host, icon, iconRect);
+                out.union(iconRect);
+            }
+        }
     }
 
     @Nullable
@@ -753,11 +775,10 @@ public final class GlassThumbnailBadgesPatch {
                 mountedDrawablePaths = paths;
                 Logger.printDebug(() -> "Drawables of the duration badge found by " + paths.size() + " field paths");
             }
-            Set<Drawable> found = Collections.newSetFromMap(new IdentityHashMap<>());
+            // In the order they are drawn, as a background is drawn below its text.
             for (Field[] path : mountedDrawablePaths) {
-                followPath(host, host, path, 0, found);
+                followPath(host, host, path, 0, drawables);
             }
-            drawables.addAll(found);
         } catch (Exception ex) {
             Logger.printException(() -> "findMountedDrawables failure", ex);
         }
@@ -841,6 +862,15 @@ public final class GlassThumbnailBadgesPatch {
         }
     }
 
+    private static boolean containsItem(List<?> list, Object item) {
+        for (Object known : list) {
+            if (known == item) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean containsPath(List<Field[]> paths, List<Field> path) {
         for (Field[] known : paths) {
             if (known.length == path.size()) {
@@ -856,9 +886,9 @@ public final class GlassThumbnailBadgesPatch {
         return false;
     }
 
-    private static void followPath(ComponentHost host, Object value, Field[] path, int index, Set<Drawable> found) {
+    private static void followPath(ComponentHost host, Object value, Field[] path, int index, List<Drawable> found) {
         if (index == path.length) {
-            if (value instanceof Drawable drawable && drawable.getCallback() == host) {
+            if (value instanceof Drawable drawable && drawable.getCallback() == host && !containsItem(found, drawable)) {
                 found.add(drawable);
             }
             return;
@@ -885,6 +915,7 @@ public final class GlassThumbnailBadgesPatch {
         private final float[] radii = new float[8];
         private final Rect hostRect = new Rect();
         private final Rect iconRect = new Rect();
+        private final Rect badgeRect = new Rect();
         private final RectF rectF = new RectF();
         private WeakReference<ComponentHost> rootRef = new WeakReference<>(null);
         @Nullable
@@ -941,7 +972,11 @@ public final class GlassThumbnailBadgesPatch {
             }
             ComponentHost host = shown.host;
             getRectIn(root, host, hostRect);
-            rectF.set(shown.rect);
+            shown.getBadgeRect(badgeRect);
+            if (badgeRect.isEmpty()) {
+                return;
+            }
+            rectF.set(badgeRect);
             rectF.offset(hostRect.left, hostRect.top);
             final float radius = getCornerRadius(rectF.height());
             Arrays.fill(radii, radius);
